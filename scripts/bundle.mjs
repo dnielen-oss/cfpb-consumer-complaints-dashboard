@@ -37,3 +37,31 @@ const before = fs.readFileSync(css, 'utf8');
 const after = before.replace(/(\.dash-nav\{[^}]*?background:)#000\b/g, '$1#0B2545');
 fs.writeFileSync(css, after);
 console.log(after !== before ? 'top bar recolored navy' : 'WARNING: top bar color not found in site.css');
+
+// malloyyo lists the pages alphabetically by file name (Companies, Geography, Overview, ...) on the
+// start page (index.html) and in the top bar's page switcher. Put both in the same order as the
+// page tabs. (Renaming the files would also do it, but would change every page's address.)
+const ORDER = ['overview', 'companies', 'products', 'geography', 'response'];
+const rank = (html) => {
+  const m = html.match(/href="\.\/([a-z-]+)\.html"/);
+  const i = m ? ORDER.indexOf(m[1]) : -1;
+  return i < 0 ? ORDER.length : i;
+};
+// Reorders the items matched by `item` inside every block matched by `block`.
+function reorder(html, block, item) {
+  return html.replace(block, (whole, open, inner, close) => {
+    const items = inner.match(item);
+    if (!items || items.length < 2 || items.join('') !== inner) return whole;   // only touch a clean list of items
+    return open + [...items].sort((a, b) => rank(a) - rank(b)).join('') + close;
+  });
+}
+let reordered = 0;
+for (const f of fs.readdirSync('docs').filter((f) => f.endsWith('.html'))) {
+  const p = 'docs/' + f;
+  const html = fs.readFileSync(p, 'utf8');
+  let out = reorder(html, /(<ul[^>]*>)((?:<li>[\s\S]*?<\/li>)+)(<\/ul>)/g, /<li>[\s\S]*?<\/li>/g);           // start page cards
+  out = reorder(out, /(<div class="kids">)((?:<a class="leaf[^"]*"[^>]*>[\s\S]*?<\/a>)+)(<\/div>)/g,         // top bar switcher
+    /<a class="leaf[^"]*"[^>]*>[\s\S]*?<\/a>/g);
+  if (out !== html) { fs.writeFileSync(p, out); reordered++; }
+}
+console.log(`pages put in tab order in ${reordered} HTML file(s)`);
