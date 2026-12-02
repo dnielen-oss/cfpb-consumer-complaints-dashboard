@@ -1,0 +1,63 @@
+##! experimental.givens
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "common.malloy"                   // shared `filtered` source
+
+// Page 3 of 5. Layout: products.jsx.
+// This page adds a "Leave out Credit Reporting" switch (EXCLUDE_CREDIT) and a drill-down
+// path (DRILL_PRODUCT -> DRILL_SUBPRODUCT -> DRILL_ISSUE), all kept in the URL.
+source: product_filtered is filtered extend {
+  where: not ($EXCLUDE_CREDIT and product_group = 'Credit Reporting')
+}
+
+// The page's main query names the three drill-down givens because malloyyo only keeps the givens
+// a page's main query uses: without them, a drill-down choice (and its URL value) would be dropped.
+#" Drill from product to sub-product, issue and sub-issue, and compare relief rates by issue.
+# artifact { title="Products & Issues" }
+query: products is product_filtered -> {
+  where: product ~ $DRILL_PRODUCT, subproduct_label ~ $DRILL_SUBPRODUCT, issue_label ~ $DRILL_ISSUE
+  aggregate: complaint_count
+}
+
+// One query per drill level; the page shows the level after the deepest one picked.
+query: drill_products is product_filtered -> {
+  group_by: product
+  aggregate: complaint_count, pct_relief, pct_late
+  order_by: complaint_count desc
+}
+
+query: drill_subproducts is product_filtered -> {
+  where: product ~ $DRILL_PRODUCT
+  group_by: subproduct_label
+  aggregate: complaint_count, pct_relief, pct_late
+  order_by: complaint_count desc
+  limit: 40
+}
+
+query: drill_issues is product_filtered -> {
+  where: product ~ $DRILL_PRODUCT, subproduct_label ~ $DRILL_SUBPRODUCT
+  group_by: issue_label
+  aggregate: complaint_count, pct_relief, pct_late
+  order_by: complaint_count desc
+  limit: 40
+}
+
+query: drill_subissues is product_filtered -> {
+  where: product ~ $DRILL_PRODUCT, subproduct_label ~ $DRILL_SUBPRODUCT, issue_label ~ $DRILL_ISSUE
+  group_by: subissue_label
+  aggregate: complaint_count, pct_relief, pct_late
+  order_by: complaint_count desc
+  limit: 40
+}
+
+// Relief rate for the 15 most common issues (within the product / sub-product picked, if any),
+// with the overall relief rate of the same complaints for the reference line.
+query: relief_by_issue is product_filtered -> {
+  where: product ~ $DRILL_PRODUCT, subproduct_label ~ $DRILL_SUBPRODUCT
+  group_by: issue_label
+  aggregate:
+    complaint_count
+    pct_relief
+    overall_relief is all(relief_count) / all(complaint_count)
+  order_by: complaint_count desc
+  limit: 15
+}

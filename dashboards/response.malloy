@@ -1,0 +1,36 @@
+##! experimental.givens
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "common.malloy"                   // shared `filtered` source
+
+// Page 5 of 5. Layout: response.jsx.
+#" How fast complaints reach companies, how they are closed, and who gets relief.
+# artifact { title="Response & Resolution" }
+query: response is filtered -> {
+  aggregate: complaint_count
+}
+
+query: days_to_company is filtered -> {
+  group_by: days_to_company_bucket
+  aggregate:
+    complaint_count
+    share is complaint_count / all(complaint_count)
+    sort_key is min(days_to_company)        // orders the buckets; never drawn
+  order_by: sort_key
+}
+
+query: outcomes_by_year is filtered -> {
+  group_by: received_year, outcome_group
+  aggregate: complaint_count
+  order_by: received_year
+}
+
+// The model's relief_by_channel view plus the overall relief rate for the reference line.
+query: channel_relief is filtered -> relief_by_channel + {
+  aggregate: overall_relief is all(relief_count) / all(complaint_count)
+}
+
+query: consumer_groups is filtered -> {
+  group_by: consumer_group
+  aggregate: complaint_count, pct_relief, pct_monetary, pct_late, pct_public_response
+  order_by: complaint_count desc
+}

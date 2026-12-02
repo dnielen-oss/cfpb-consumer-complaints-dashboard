@@ -1,0 +1,356 @@
+>>>markdown
+# CFPB Consumer Complaints: A Semantic Model
+
+This notebook builds a semantic model on the Consumer Financial Protection Bureau (CFPB) Consumer Complaint Database (complaints_zstd.parquet, hosted on Hugging Face). The dataset contains over 19.1 million consumer complaints submitted to the CFPB from December 2011 through November 2026, where one row represents a single consumer complaint logged against a financial product and company.
+>>>markdown
+## Before refactoring
+
+Before building the semantic model, here are four plain queries run directly against the raw Parquet file, with every aggregate and row-level expression written out in full.
+>>>markdown
+# Step 0 Plain Queries
+>>>malloy
+source: complaints_raw is duckdb.table('https://huggingface.co/datasets/DNielen/cfpb-consumer-complaints/resolve/main/complaints_zstd.parquet')
+>>>markdown
+**Query 1.** How do financial products compare by complaint volume, timely response rate, and company public response rate?
+>>>malloy
+run: complaints_raw -> {
+  group_by: product
+  aggregate: complaints is count()
+    pct_timely is count() { where: timely_response } / count()
+    pct_public_response is count() { where: company_public_response is not null } / count()
+  order_by: complaints desc
+  limit: 10
+}
+>>>markdown
+**Query 2.** How did complaint volume, timely responses, and consumer relief change year to year?
+>>>malloy
+run: complaints_raw -> {
+  group_by: yr is date_received.year
+  aggregate:
+    complaints is count()
+    pct_timely is count() { where: timely_response } / count()
+    pct_relief is count() { where: company_response_to_consumer = 'Closed with monetary relief' | 'Closed with non-monetary relief' } / count()
+  order_by: yr
+  limit: 20
+}
+>>>markdown
+**Query 3.** Which companies received the most complaints in Washington State, and how timely were their responses?
+>>>malloy
+run: complaints_raw -> {
+  where: state = 'WA'
+  group_by: company
+  aggregate:
+    complaints is count()
+    pct_timely is count() { where: timely_response } / count()
+  order_by: complaints desc
+  limit: 10
+}
+>>>markdown
+**Query 4.** How do submission channels compare in volume and timely response rate?
+>>>malloy
+run: complaints_raw -> {
+  group_by: channel_group is submitted_via ?
+    pick 'Digital (Web/App)' when 'Web' | 'Web Referral' | 'Mobile'
+    pick 'Phone & Mail' when 'Phone' | 'Postal mail' | 'Fax'
+    else 'Referral / Other'
+  aggregate:
+    complaints is count()
+    pct_timely is count() { where: timely_response } / count()
+  order_by: complaints desc
+}
+>>>markdown
+### Repeated Expressions
+
+| Expression | Kind | Times typed |
+| --- | --- | --- |
+| `count()` | Aggregate | 11 (4 standalone + 7 inside ratios) |
+| `count() { where: timely_response } / count()` | Aggregate ratio | 4 |
+| `count() { where: company_public_response is not null } / count()` | Aggregate ratio | 2 |
+| `timely_response` (inside filtered count) | Row-level boolean | 4 |
+| `company_public_response is not null` (inside filtered count) | Row-level test | 2 |
+| `state` filter for Washington (filtered query condition) | Row-level test | 2 |
+>>>markdown
+## Step 1: Measures
+
+Extending the raw table as complaints_v1 adds named measures: base counts, filtered counts for timely responses, consumer relief, and company public responses, plus percentage ratios built directly from those measures with # percent formatting tags.
+>>>malloy
+ #" CFPB Consumer Complaint Database (2011–2026); each row represents one consumer financial complaint submitted to the CFPB.
+source: complaints_v1 is duckdb.table('https://huggingface.co/datasets/DNielen/cfpb-consumer-complaints/resolve/main/complaints_zstd.parquet') extend {
+  measure:
+    #" Total number of consumer complaints
+    # number="#,##0"
+    complaint_count is count()
+
+    #" Complaints where the company submitted a timely response (timely_response = true)
+    timely_count is count() { where: timely_response }
+
+    #" Complaints closed with monetary or non-monetary consumer relief
+    relief_count is count() { where: company_response_to_consumer = 'Closed with monetary relief' | 'Closed with non-monetary relief' }
+
+    #" Complaints where the company provided a public response
+    public_response_count is count() { where: company_public_response is not null }
+
+    #" Complaints submitted from Washington State (state = 'WA')
+    wa_complaint_count is count() { where: state = 'WA' }
+
+    #" Share of all complaints that received a timely response
+    # percent
+    pct_timely is timely_count / complaint_count
+
+    #" Share of all complaints that resulted in monetary or non-monetary relief
+    # percent
+    pct_relief is relief_count / complaint_count
+
+    #" Share of all complaints that included a company public response
+    # percent
+    pct_public_response is public_response_count / complaint_count
+}
+>>>markdown
+**Re-running Query 1 with refactored measures:** Top financial products by complaint volume, timely response rate, and public response rate.
+>>>malloy
+run: complaints_v1 -> {
+  group_by: product
+  aggregate: complaint_count, pct_timely, pct_public_response
+  order_by: complaint_count desc
+  limit: 10
+}
+>>>markdown
+**Verification:** The complaint counts and percentages in the output above match Query 1 from the "Before refactoring" section identically, now formatted with comma separators and percentage signs.
+>>>markdown
+## Step 2: Dimensions
+
+Extending the model into complaints_v2 shortens long column names with rename, sets complaint_id as the primary key, pulls row-level tests out of the measures into boolean dimensions, and adds buckets for submission channels and product categories.
+>>>malloy
+#" CFPB Consumer Complaint Database (2011–2026) with standardized field names, boolean flags, bucketed categories, and core measures.
+source: complaints_v2 is duckdb.table('https://huggingface.co/datasets/DNielen/cfpb-consumer-complaints/resolve/main/complaints_zstd.parquet') extend {
+  rename:
+    company_response is company_response_to_consumer
+    public_response is company_public_response
+
+  primary_key: complaint_id
+
+  dimension:
+    #" True when the company submitted a timely response (timely_response = true)
+    is_timely is timely_response = true
+
+    #" True when the complaint closed with monetary or non-monetary consumer relief
+    is_relief is company_response = 'Closed with monetary relief' | 'Closed with non-monetary relief'
+
+    #" True when the company provided a public response
+    is_public_response is public_response is not null
+
+    #" True when the complaint originated in Washington State (state = 'WA')
+    is_washington is state = 'WA'
+
+    #" Calendar year the CFPB received the complaint
+    received_year is date_received.year
+
+    #" Groups submission methods into Digital (Web/App), Phone & Mail, or Referral / Other
+    channel_group is submitted_via ?
+      pick 'Digital (Web/App)' when 'Web' | 'Web Referral' | 'Mobile'
+      pick 'Phone & Mail' when 'Phone' | 'Postal mail' | 'Fax'
+      else 'Referral / Other'
+
+    #" Consolidates CFPB product labels into five high-level financial categories
+    product_group is product ?
+      pick 'Credit Reporting' when 'Credit reporting or other personal consumer reports' | 'Credit reporting, credit repair services, or other personal consumer reports' | 'Credit reporting'
+      pick 'Debt Collection' when 'Debt collection'
+      pick 'Banking & Cards' when 'Checking or savings account' | 'Credit card' | 'Credit card or prepaid card'
+      pick 'Loans & Mortgages' when 'Mortgage' | 'Student loan' | 'Vehicle loan or lease' | 'Payday loan, title loan, or personal loan'
+      else 'Other Financial Services'
+
+  measure:
+    #" Total number of consumer complaints
+    # number="#,##0"
+    complaint_count is count()
+
+    #" Complaints where the company submitted a timely response
+    timely_count is complaint_count { where: is_timely }
+
+    #" Complaints closed with monetary or non-monetary consumer relief
+    relief_count is complaint_count { where: is_relief }
+
+    #" Complaints where the company provided a public response
+    public_response_count is complaint_count { where: is_public_response }
+
+    #" Complaints submitted from Washington State
+    wa_complaint_count is complaint_count { where: is_washington }
+
+    #" Share of all complaints that received a timely response
+    # percent
+    pct_timely is timely_count / complaint_count
+
+    #" Share of all complaints that resulted in monetary or non-monetary relief
+    # percent
+    pct_relief is relief_count / complaint_count
+
+    #" Share of all complaints that included a company public response
+    # percent
+    pct_public_response is public_response_count / complaint_count
+}
+>>>markdown
+**Re-running Query 4 with refactored dimensions and measures:** Complaint volume and timely response rate by submission channel.
+>>>malloy
+run: complaints_v2 -> {
+  group_by: channel_group
+  aggregate: complaint_count, pct_timely
+  order_by: complaint_count desc
+}
+>>>markdown
+**Verification:** The complaint counts and timely response rates match Query 4 identically.
+>>>markdown
+## Step 3: Views
+
+Extending the model into complaints_v3 saves common groupings as reusable views with chart tags so each view renders automatically as a chart when run or nested.
+>>>malloy
+#" Extends complaints_v2 with reusable charted and tabular views for annual trends, product groups, top companies, and submission channels.
+source: complaints_v3 is complaints_v2 extend {
+  view:
+    #" Annual trend of total complaint volume from 2011 to 2026
+    # line_chart
+    by_year is {
+      group_by: received_year
+      aggregate: complaint_count
+      order_by: received_year asc
+    }
+
+    #" Complaint volume, timely response rate, and relief rate across the five consolidated product categories
+    # bar_chart
+    by_product_group is {
+      group_by: product_group
+      aggregate: complaint_count, pct_timely, pct_relief
+      order_by: complaint_count desc
+    }
+
+    #" Top 10 companies ranked by total complaint volume alongside timely response and relief rates
+    top_companies is {
+      group_by: company
+      aggregate: complaint_count, pct_timely, pct_relief
+      order_by: complaint_count desc
+      limit: 10
+    }
+
+    #" Consumer relief rate and complaint volume across grouped submission channels
+    # bar_chart
+    relief_by_channel is {
+      group_by: channel_group
+      aggregate: pct_relief, complaint_count
+      order_by: pct_relief desc
+    }
+}
+>>>markdown
+**View 1.** Annual complaint volume trend from 2011 through 2026.
+>>>malloy
+run: complaints_v3 -> by_year
+>>>markdown
+**View 2.** Complaint volume by financial product category.
+>>>malloy
+run: complaints_v3 -> by_product_group
+>>>markdown
+**View 3.** Top 10 companies by total complaint volume.
+>>>malloy
+run: complaints_v3 -> top_companies
+>>>markdown
+**View 4.** Consumer relief rate by submission channel.
+>>>malloy
+run: complaints_v3 -> relief_by_channel
+>>>markdown
+## Step 4: Nesting
+
+Combining views inside nested queries creates multi-part profiles and dashboards in a few lines.
+
+**Nested Query 1.** Profile of each financial product category showing total volume, timely response rate, relief rate, annual complaint trend, and top companies.
+>>>malloy
+run: complaints_v3 -> {
+  group_by: product_group
+  aggregate: complaint_count, pct_timely, pct_relief
+  nest: by_year, top_companies
+}
+>>>markdown
+Credit Reporting makes up the vast majority of complaints at over 15.8 million, with a 37.80 percent relief rate and a sharp jump after 2022 led by TransUnion, Equifax, and Experian. Because all five charts share the same 6 million scale, the other four categories look much flatter in comparison. Debt Collection follows with 1.24 million complaints and a 20.51 percent relief rate, while Banking and Cards has 980,507 complaints and a 26.48 percent relief rate led by major banks like JPMorgan Chase and Capital One. Loans and Mortgages has 741,747 complaints and the lowest relief rate at 7.65 percent, and Other Financial Services has 405,282 complaints led by payment platforms like Block and PayPal.
+>>>markdown
+**Nested Query 2.** State comparison across Washington, California, Texas, and Florida showing product category breakdowns and the top three companies in each state.
+>>>malloy
+run: complaints_v3 -> {
+  where: state = 'WA' | 'CA' | 'TX' | 'FL'
+  group_by: state
+  aggregate: complaint_count, pct_timely, pct_relief
+  nest:
+    by_product_group
+    top_3_companies is top_companies + { limit: 3 }
+}
+>>>markdown
+Texas leads the four states with 2,679,670 complaints and a 35.10 percent relief rate, closely followed by Florida at 2,632,673 complaints and 35.95 percent relief, California at 1,883,964 complaints and 34.01 percent relief, and Washington at 175,017 complaints and 30.68 percent relief. Across all four states, Credit Reporting makes up the largest share of complaints and TransUnion, Equifax, and Experian rank as the top three companies in the exact same order.
+>>>markdown
+**Nested Query 3.** Executive dashboard combining overall headline metrics with annual trends, product categories, channel relief rates, and top companies.
+>>>malloy
+# dashboard
+run: complaints_v3 -> {
+  aggregate:
+    complaint_count
+    pct_timely
+    pct_relief
+    pct_public_response
+  nest:
+    by_year
+    by_product_group
+    relief_by_channel
+    top_companies
+}
+>>>markdown
+Across all 19,170,856 complaints in the dataset, 99.41 percent received a timely response, 34.46 percent resulted in consumer relief, and 55.20 percent included a company public response, with annual complaint volume rising sharply after 2022.
+>>>markdown
+**Nested Query 4.** Saved channel profile view filtered to Washington State complaints.
+>>>malloy
+#" Final semantic model extending complaints_v3 with a saved nested channel profile view.
+source: complaints_v4 is complaints_v3 extend {
+  #" Nested channel breakdown pairing complaint volume and response rates with annual trends, product mix, and top 5 companies
+  view: channel_profile is {
+    group_by: channel_group
+    aggregate: complaint_count, pct_timely, pct_relief
+    nest:
+      by_year
+      by_product_group
+      top_5_companies is top_companies + { limit: 5 }
+  }
+}
+>>>malloy
+run: complaints_v4 -> channel_profile + { where: is_washington }
+>>>markdown
+In Washington State, Digital Web and App submissions make up 163,448 complaints with a 98.91 percent timely response rate and a 31.69 percent relief rate, driven by Credit Reporting and the three major credit bureaus. Referral and Other accounts for 6,710 complaints with a 16.48 percent relief rate led by major banks like Bank of America and Wells Fargo, while Phone and Mail accounts for 4,859 complaints with a 16.36 percent relief rate across both credit bureaus and national banks.
+>>>markdown
+## Exploring with my model
+
+**Question 1.** Which financial product categories have the lowest timely response rates, and how do their consumer relief rates compare?
+>>>malloy
+run: complaints_v4 -> {
+  group_by: product
+  aggregate: complaint_count, pct_timely, pct_relief
+  order_by: pct_timely asc
+  limit: 10
+}
+>>>markdown
+Virtual currency, Student loan, and Payday loan complaints have the lowest timely response rates at roughly 89 percent, well below the dataset average of 99.41 percent. Those same three categories also have very low consumer relief rates between 0.00 percent and 8.77 percent, whereas Prepaid card complaints reach a 28.57 percent relief rate despite a 94.98 percent timely response rate.
+>>>markdown
+**Question 2.** Among high-volume companies with more than 10,000 complaints, which institutions have the lowest timely response rates, and how do their consumer relief rates compare?
+>>>malloy
+run: complaints_v4 -> {
+  group_by: company
+  aggregate: complaint_count, pct_timely, pct_relief
+  having: complaint_count > 10000
+  order_by: pct_timely asc
+  limit: 10
+}
+>>>markdown
+MOHELA stands out as a outlier with only a 63.45 percent timely response rate across 30,801 complaints and a 4.38 percent relief rate, followed by CCS Financial Services at 86.02 percent. In contrast, major banks like Bank of America and Wells Fargo still maintain timely response rates near 98 percent while providing much higher consumer relief rates of 28.38 percent and 18.32 percent.
+>>>markdown
+**Question 3.** What are the top ten most common specific consumer issues across the dataset, and how do their timely response and relief rates vary?
+>>>malloy
+run: complaints_v4 -> {
+  group_by: issue
+  aggregate: complaint_count, pct_timely, pct_relief
+  order_by: complaint_count desc
+  limit: 10
+}
+>>>markdown
+The top four issues are all related to credit reporting, led by incorrect information on a report at 8,813,708 complaints and improper use of a report at 3,648,201 complaints, each maintaining timely response rates above 99.6 percent and relief rates near 38 to 39 percent. On the other hand, debt collection issues such as attempts to collect debt not owed and threats of negative or legal action show lower timely response rates between 94.67 and 97.68 percent and lower relief rates between 15.80 and 24.31 percent.

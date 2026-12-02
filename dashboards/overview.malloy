@@ -1,0 +1,29 @@
+##! experimental.givens
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "common.malloy"                   // shared `filtered` source
+
+// Page 1 of 5. Layout: overview.jsx.
+#" Complaint volume, late responses, relief and public responses at a glance, by month and product category.
+# artifact { title="Overview" }
+query: overview is filtered -> {
+  aggregate: complaint_count, late_count, pct_late, pct_relief, pct_public_response
+}
+
+// KPI sparklines and "vs a year ago": the counts behind each KPI, per month.
+// Complete months only (November 2026 has two weeks of data).
+query: kpi_by_month is filtered -> {
+  where: is_complete_month
+  group_by: received_month
+  aggregate: complaint_count, late_count, relief_count, public_response_count
+  order_by: received_month
+}
+
+// Monthly complaints stacked by product category (November 2026 is partial, so it is left out).
+query: monthly_by_product is filtered -> {
+  where: is_complete_month
+  group_by: received_month, product_group
+  aggregate: complaint_count
+  order_by: received_month
+}
+
+query: product_mix is filtered -> by_product_group

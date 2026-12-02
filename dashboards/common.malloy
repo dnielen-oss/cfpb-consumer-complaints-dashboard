@@ -1,0 +1,31 @@
+##! experimental.givens
+// Shared by every page (no # artifact tag, so malloyyo treats it as an include, not a page).
+import "../complaints.malloy"            // bare import: the source and all the menu givens
+import "../population.malloy"
+
+// The four menus, applied once. Every page's queries start from `filtered`,
+// so every chart on every page follows every menu.
+source: filtered is complaints extend {
+  where:
+    state ~ $STATE,
+    product_group ~ $PRODUCT_GROUPS,
+    company ~ $COMPANY,
+    received_year ~ $YEAR_RANGE
+}
+
+// For charts that compare states or companies: every menu EXCEPT the State (or Company) menu,
+// so all states (companies) stay on the chart and the picked one is drawn in the accent color.
+source: filtered_except_state is complaints extend {
+  where:
+    product_group ~ $PRODUCT_GROUPS,
+    company ~ $COMPANY,
+    received_year ~ $YEAR_RANGE
+  join_one: pop is state_population on state = pop.state_code
+}
+
+source: filtered_except_company is complaints extend {
+  where:
+    state ~ $STATE,
+    product_group ~ $PRODUCT_GROUPS,
+    received_year ~ $YEAR_RANGE
+}

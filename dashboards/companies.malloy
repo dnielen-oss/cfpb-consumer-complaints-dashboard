@@ -1,0 +1,55 @@
+##! experimental.givens
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "common.malloy"                   // shared `filtered` source
+
+// Page 2 of 5. Layout: companies.jsx.
+#" Which companies draw the most complaints, how often they give relief, and who answers late.
+# artifact { title="Companies" }
+query: companies is filtered -> {
+  aggregate: complaint_count
+}
+
+// Scatter: every company with 1,000+ complaints, with its main product category.
+// Placeholder records (every complaint coded 'Untimely response') are left out, as in slowest_companies.
+// Company charts use every menu except Company, so all companies stay on them (the picked one is highlighted).
+query: company_scatter is filtered_except_company -> {
+  group_by: company
+  aggregate: complaint_count, pct_relief, pct_late, untimely_code_count
+  having: complaint_count >= 1000 and untimely_code_count < complaint_count
+  nest: main_product is {
+    group_by: product_group
+    aggregate: complaint_count
+    order_by: complaint_count desc
+    limit: 1
+  }
+}
+
+// The model's top_companies view, widened to 50 rows and two more rates (sorted in the page).
+query: company_table is filtered_except_company -> top_companies + {
+  aggregate: pct_late, pct_monetary
+  limit: 50
+}
+
+query: slow_company_table is filtered_except_company -> slowest_companies
+
+// Shown when one company is picked in the Company menu.
+query: company_outcomes is filtered -> {
+  group_by: outcome_group
+  aggregate: complaint_count
+  order_by: complaint_count desc
+}
+
+query: company_public_responses is filtered -> {
+  group_by: public_response_label
+  aggregate: complaint_count
+  order_by: complaint_count desc
+}
+
+query: company_issues is filtered -> top_issues
+
+query: company_monthly is filtered -> {
+  where: is_complete_month
+  group_by: received_month
+  aggregate: complaint_count
+  order_by: received_month
+}

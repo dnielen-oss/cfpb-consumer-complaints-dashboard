@@ -1,0 +1,37 @@
+##! experimental.givens
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "common.malloy"                   // shared `filtered` sources
+
+// Page 4 of 5. Layout: geography.jsx. Population: ../population.malloy (U.S. Census Bureau, Vintage 2024).
+#" Complaints per 100,000 residents, relief rates, and the most-complained-about company in each state.
+# artifact { title="Geography" }
+query: geography is filtered -> {
+  aggregate: complaint_count
+}
+
+// Per state, for the 50 states + DC + Puerto Rico (the places in the population table).
+// Uses every menu except State, so all states stay on the chart (the picked one is highlighted).
+query: state_rates is filtered_except_state -> {
+  where: pop.state_code is not null
+  group_by: state, state_name is pop.state_name
+  aggregate:
+    complaint_count
+    pct_relief
+    population is max(pop.population)
+    per_100k is complaint_count * 100000.0 / max(pop.population)
+  order_by: per_100k desc
+}
+
+// The company with the most complaints in each state, leaving out the three credit bureaus.
+query: top_company_by_state is filtered_except_state -> {
+  where: not is_credit_bureau, state is not null
+  group_by: state
+  aggregate: complaint_count
+  nest: top_company is {
+    group_by: company
+    aggregate: complaint_count
+    order_by: complaint_count desc
+    limit: 1
+  }
+  order_by: complaint_count desc
+}
