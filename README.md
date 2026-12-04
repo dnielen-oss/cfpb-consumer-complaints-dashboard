@@ -65,7 +65,8 @@ place in it is saved in the URL. Menu choices also carry over when you switch pa
 2. **Who and what draws the most complaints?** TransUnion (5.3 million), Equifax (5.1 million) and
    Experian (4.8 million) together account for about 15 of the 19.2 million complaints. Compared to
    the largest bank, Bank of America, which has about 191,000 complaints.
-3. **Who gets relief?** About a third of all complaints (34.5%) end with money back or another fix.
+3. **Who gets relief?** About a third of all finished complaints (35.7%, not counting "In progress"
+   complaints) end with money back or another fix.
    Online complaint filers get relief more often than phone/mail filers, with online filers getting
    relief about 35% of the time and phone and mail filers about 20% of the time. Furthermore, older
    Americans (21.0%) and servicemembers (24.5%) get relief less often than everyone else (35.0%), but
@@ -109,7 +110,8 @@ filing channel.
 
 - **Relief** means the complaint was closed with monetary or non-monetary relief. This also includes
   "Closed with relief", an older code the CFPB used until May 2012. My original notebook missed that
-  code, so the overall relief rate here is 34.49% instead of 34.46%.
+  code. The overall relief rate is 35.7% of finished complaints: "In progress" complaints are left
+  out because they have no outcome yet. (The 34.5% in my earlier version counted them as "no relief".)
 - **Late or no response** counts complaints where the CFPB marked the company's response as not
   timely: 114K complaints, or 0.6% of the total.
 - **November 2026 is left out of the monthly charts** because the data only covers its first two
