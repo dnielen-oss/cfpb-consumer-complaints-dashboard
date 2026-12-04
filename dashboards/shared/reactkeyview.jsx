@@ -27,7 +27,7 @@ const css = (plot, GAP) => `
 .rk-bar.a { top: 4px; background: ${A_COLOR}; }
 .rk-bar.b { top: 22px; background: ${B_COLOR}; }
 .rk-never { position: absolute; font-size: 11px; color: #7D8796; white-space: nowrap; cursor: default; line-height: 16px; }
-.rk-tick { position: absolute; top: 0; height: 42px; width: 2.5px; background: ${C.ref}; pointer-events: none; }
+.rk-tick { position: absolute; top: 0; height: 42px; width: 0; border-left: 2.5px dashed ${C.ref}; pointer-events: none; }
 .rk-head { display: flex; margin-left: ${LABEL}px; margin-bottom: 4px; }
 .rk-head > div { width: ${plot}px; font-size: 13px; font-weight: 650; color: ${C.text}; }
 .rk-axes { display: flex; margin-left: ${LABEL}px; }

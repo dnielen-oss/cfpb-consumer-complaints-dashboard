@@ -82,6 +82,7 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 .cf-filters input::placeholder { color: #6B7280; opacity: 1; }
 .cf-main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; box-sizing: border-box; }
 .cf-main h1 { margin: 6px 0 6px; font-size: 30px; line-height: 1.2; }
+.cf-kicker { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${C.sub}; margin-top: 6px; }
 .cf-intro { margin: 0; color: ${C.sub}; font-size: 15px; line-height: 1.5; max-width: 920px; }
 .cf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
 .cf-card { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 16px 18px; min-width: 0; overflow-x: auto; }
@@ -195,7 +196,7 @@ function Tabs({ current }) {
 const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
 const PLACEHOLDERS = { COMPANY: "Any company", ABOUT_YOU: "Optional" };
 
-export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, footer, children }) {
+export function PageShell({ current, title, kicker, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, footer, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -216,6 +217,7 @@ export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT
       </div>
       <main className="cf-main">
         <header>
+          {kicker && <div className="cf-kicker">{kicker}</div>}
           <h1>{title}</h1>
           {intro && <p className="cf-intro">{intro}</p>}
         </header>
