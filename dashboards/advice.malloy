@@ -16,17 +16,27 @@ source: like_yours is complaints extend {
     company ~ $COMPANY
 }
 
-#" How complaints like yours turned out: relief rate, money back, on-time responses, how many finished complaints, and the share Model B (default cutoff 50) advises to file
+#" Complaints like yours, also narrowed by the "About you" menu (62 or older, servicemember, neither). Used for the facts only; the advice label ignores it, because the models do not use these tags.
+source: like_yours_about is like_yours extend {
+  where: matches_about_you
+}
+
+#" How complaints like yours turned out: relief rate, money back, on-time responses and how many finished complaints (with the About you menu)
 # artifact { title="Should I File?" }
-query: odds is like_yours -> {
+query: odds is like_yours_about -> {
   aggregate:
     finished_count, pct_relief, pct_monetary
     complaint_count, pct_timely
-    eval_count, advice_file_share
+    eval_count
 }
 
-#" Relief rate by filing channel for complaints like yours (for the "file online?" tip)
-query: by_channel is like_yours -> {
+#" The share of complaints like yours that Model B (default cutoff 50) advises to file; ignores the About you menu (the models do not use tags)
+query: advice_label is like_yours -> {
+  aggregate: advice_file_share, eval_count
+}
+
+#" Relief rate by filing channel for complaints like yours (for the "file online?" tip), with the About you menu
+query: by_channel is like_yours_about -> {
   group_by: channel_group
   aggregate: finished_count, pct_relief
 }

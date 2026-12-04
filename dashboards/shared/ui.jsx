@@ -2,7 +2,7 @@
 // sticky filter bar), number formats, and the cards/tables/charts every page uses.
 // Each page's .malloy file owns its queries; its .jsx only lays them out with these pieces.
 import React, { useRef, useState } from "react";
-import { Controls, Given, VegaChart, useQuery, useGiven, filters } from "@malloyyo/dashboard";
+import { Controls, Given, Select, VegaChart, useQuery, useGiven, useOptions, filters } from "@malloyyo/dashboard";
 
 // ── Colors ───────────────────────────────────────────────────────────
 export const C = {
@@ -51,14 +51,18 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 /* White bar across the full width; the menus sit in the same centered column as the page content,
    so the State menu lines up with the page title. */
 .cf-filters { background: #fff; border-bottom: 1px solid ${C.border}; }
-.cf-filters-inner { max-width: 1240px; margin: 0 auto; padding: 4px 24px; box-sizing: border-box; }
-.cf-filters-inner > * { background: #fff !important; border: 0 !important; margin: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
+.cf-filters-inner { max-width: 1240px; margin: 0 auto; padding: 4px 24px; box-sizing: border-box; display: flex; align-items: flex-end; gap: 20px; }
+.cf-controls { flex: 1; min-width: 0; }
+.cf-clear { flex: none; align-self: flex-start; margin: 25px 0 0; background: #fff; border: 1px solid ${C.inputBorder}; border-radius: 6px; color: ${C.navy}; font: inherit; font-size: 13px; padding: 6px 12px; cursor: pointer; white-space: nowrap; }
+.cf-clear:hover:not(:disabled) { background: #E8EEF7; }
+.cf-clear:disabled { color: #9AA5B4; border-color: ${C.border}; cursor: default; }
+.cf-controls > * { background: #fff !important; border: 0 !important; margin: 0 !important; padding-left: 0 !important; padding-right: 0 !important; }
 /* The menus fill the content width in equal columns (4 menus, or 5 with the Products switch),
    so the last one ends at the right edge of the cards below. */
-.cf-filters-inner > div > div:first-child {
+.cf-controls > div > div:first-child {
   display: grid !important; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); column-gap: 24px !important; row-gap: 12px !important; width: 100%;
 }
-.cf-filters-inner > div > div:first-child > * { display: block !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
+.cf-controls > div > div:first-child > * { display: block !important; width: 100% !important; min-width: 0 !important; box-sizing: border-box; }
 .cf-filters label > div { display: block !important; width: 100% !important; min-width: 0 !important; }
 .cf-filters input:not([type="checkbox"]):not([type="range"]), .cf-filters select { width: 100% !important; }
 .cf-filters .dash-range { width: 100% !important; }
@@ -119,7 +123,7 @@ export const PAGES = [
   { slug: "advice", label: "Should I File?" },
   { slug: "evaluation", label: "Model Check" },
 ];
-const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF", "PRODUCT", "ISSUE"];
+const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF", "PRODUCT", "ISSUE", "ABOUT_YOU"];
 
 // Switching pages asks the host page to navigate (the same message malloyyo's own drill links
 // use) and hands it every menu value, so the selections carry over in the URL.
@@ -130,6 +134,45 @@ export function useGoTo() {
     for (const [n, v] of values) if (v !== undefined && v !== null && v !== "" && v !== false) givens[n] = String(v);
     window.parent.postMessage({ type: "navigate", dashboard: slug, givens }, "*");
   };
+}
+
+// Menu labels in title case. Names the CFPB already writes in mixed case ("ACS Education Services",
+// "Charged fees or interest you didn't expect") keep their own capitals: only each word's first
+// letter is raised (small words like "or" stay lower). ALL-CAPS names go through titleCase.
+function menuCase(text) {
+  if (!/[a-z]/.test(text)) return titleCase(text);
+  return text.split(" ").map((w, i) =>
+    i > 0 && SMALL.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
+}
+
+// A dropdown whose options are sorted A-Z and shown in title case ("Credit Card"). The value
+// committed is still the exact CFPB value (escaped with filters.oneOf), so filtering is unchanged.
+// emptyText is the "no filter" choice, e.g. "All products" or "Optional".
+function SortedSelect({ name, emptyText }) {
+  const { value } = useGiven(name);
+  const { options } = useOptions(name);
+  const list = (options || []).filter((o) => o != null && o !== "").map(String)
+    .map((o) => ({ value: filters.oneOf(o), text: menuCase(o) }))
+    .sort((a, b) => a.text.localeCompare(b.text));
+  const opts = [{ value: "", text: emptyText }, ...list];
+  if (value && !opts.some((o) => o.value === value)) {          // keep a value from the URL selectable
+    const vals = filters.values(value);
+    opts.push({ value, text: vals ? vals.map(menuCase).join(", ") : value });
+  }
+  return <Select given={name} options={opts} />;
+}
+
+// "Clear filters": puts every menu on the page back to its default (as declared in the model).
+// Disabled while nothing is set.
+function ClearFilters() {
+  const states = GIVEN_NAMES.map((n) => useGiven(n)).filter((g) => g.spec);
+  const norm = (v) => (v === undefined || v === null ? "" : String(v));
+  const atDefault = states.every((g) => norm(g.value) === norm(g.spec.default));
+  return (
+    <button className="cf-clear" disabled={atDefault} onClick={() => states.forEach((g) => g.set(g.spec.default ?? ""))}>
+      Clear filters
+    </button>
+  );
 }
 
 // Page tabs.
@@ -150,8 +193,9 @@ function Tabs({ current }) {
 // The menus in the sticky bar. A page can pass its own list (the evaluation page has no
 // Years menu, because its period is fixed, and adds the cutoff slider).
 const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
+const PLACEHOLDERS = { COMPANY: "Any company", ABOUT_YOU: "Optional" };
 
-export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, footer, children }) {
+export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, footer, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -161,12 +205,13 @@ export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT
           <Tabs current={current} />
         </div>
         <div className="cf-filters"><div className="cf-filters-inner">
-          <Controls>
-            {menus.map((name) => (
-              <Given key={name} name={name} {...(name === "COMPANY" ? { placeholder: "Any company" } : {})} />
-            ))}
+          <div className="cf-controls"><Controls>
+            {menus.map((name) => sortedMenus[name]
+              ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} />
+              : <Given key={name} name={name} {...(PLACEHOLDERS[name] ? { placeholder: PLACEHOLDERS[name] } : {})} />)}
             {extraFilters}
-          </Controls>
+          </Controls></div>
+          <ClearFilters />
         </div></div>
       </div>
       <main className="cf-main">
@@ -220,7 +265,7 @@ const UPPER = new Set(["LLC", "LP", "LLP", "NA", "USA", "US", "FSB", "PNC", "TD"
   "SPS", "MOHELA", "AES", "PHEAA", "FCU", "ACI", "RAC", "ECMC", "CNU", "NCB", "ADT", "SLM", "MRS", "ERC", "PRA", "UMB", "BOK", "CIT", "FNIS",
   "CBC", "TSI", "EOS", "CCS", "AFNI", "IC", "ARS", "NAR", "IQ", "GM", "BB&T", "ADS"]);
 const SPECIAL = { JPMORGAN: "JPMorgan", TRANSUNION: "TransUnion", PAYPAL: "PayPal", EBAY: "eBay", MCCARTHY: "McCarthy", LEXISNEXIS: "LexisNexis" };
-const SMALL = new Set(["of", "and", "the", "for", "in", "on", "at", "by", "to", "a", "an", "de"]);
+const SMALL = new Set(["of", "and", "or", "the", "for", "in", "on", "at", "by", "to", "a", "an", "de", "with", "from", "into", "vs"]);
 function casePart(w, first) {
   const m = w.match(/^([^A-Za-z]*)(.*?)([^A-Za-z]*)$/);           // keep leading "(" and trailing ",." etc.
   const [, pre, core, post] = m;
@@ -228,12 +273,14 @@ function casePart(w, first) {
   const up = core.toUpperCase();
   if (SPECIAL[up]) return pre + SPECIAL[up] + post;               // known spellings first (Paypal -> PayPal)
   if (/[a-z]/.test(core) && /[A-Z]/.test(core)) return w;          // already mixed case: leave it
+  if (/^\d+(ST|ND|RD|TH)$/.test(up)) return pre + core.toLowerCase() + post;           // 21ST -> 21st
   if (UPPER.has(up) || /\d/.test(core)) return pre + up + post;
   if (/^([A-Za-z]\.)+[A-Za-z]?$/.test(core + post.replace(/[^.]/g, ""))) return pre + up + post;   // N.A., I.C., L.P.
   if (core.length <= 3 && !/[AEIOUY]/i.test(core)) return pre + up + post;                       // CL, TD, PNC
   const lower = core.toLowerCase();
   if (!first && SMALL.has(lower)) return pre + lower + post;
-  return pre + lower.replace(/(^|[-'])([a-z])/g, (x, p, c) => p + c.toUpperCase()) + post;
+  return pre + lower.replace(/(^|-)([a-z])/g, (x, p, c) => p + c.toUpperCase())
+    .replace(/'([a-z])(?=[a-z])/g, (x, c) => "'" + c.toUpperCase()) + post;               // O'Brien, but Macy's
 }
 // Company names in title case. Words a company already writes in mixed case (PayPal) stay as they are.
 export function titleCase(name) {

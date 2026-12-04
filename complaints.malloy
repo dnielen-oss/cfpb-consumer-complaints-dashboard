@@ -39,6 +39,8 @@ given:
   PRODUCT :: filter<string> is f''
   # label="Issue" control=select suggest { query=issue_suggest dimension=issue }
   ISSUE :: filter<string> is f''
+  # label="About you" suggest { query=about_you_suggest dimension=about_you }
+  ABOUT_YOU :: filter<string> is f''
   // Model evaluation: the scores that count as "worth filing" (the lower end is the cutoff).
   # label="How picky the advice is (cutoff)" range_min=0 range_max=100
   CUTOFF :: filter<number> is f'[50 to 100]'
@@ -151,6 +153,21 @@ source: complaints is complaints_table include {
       pick 'Servicemember' when 'Servicemember'
       pick 'Both' when 'Older American, Servicemember'
       else 'All others'
+
+    #" True when the CFPB tagged the complaint "Older American": the consumer reported being 62 or older. Includes complaints tagged both "Older American" and "Servicemember". Tags are optional and self-reported.
+    is_older_american is tags = 'Older American' | 'Older American, Servicemember'
+
+    #" True when the CFPB tagged the complaint "Servicemember": active duty, National Guard or Reserve, a veteran or retiree, or the spouse or dependent of one. Includes complaints tagged both "Servicemember" and "Older American". Tags are optional and self-reported.
+    is_servicemember is tags = 'Servicemember' | 'Older American, Servicemember'
+
+    #" True when the complaint has neither tag. Tags are optional and self-reported, so this group also includes some consumers who are 62 or older or connected to the military but did not say so.
+    is_untagged is tags is null
+
+    #" True when the complaint belongs to the group picked in the "About you" menu ($ABOUT_YOU): '62 or older' (is_older_american), 'Servicemember, veteran or military family' (is_servicemember) or 'Neither' (is_untagged). Empty = all complaints. A complaint tagged both ways counts in both groups.
+    matches_about_you is
+      (is_older_american and '62 or older' ~ $ABOUT_YOU)
+      or (is_servicemember and 'Servicemember, veteran or military family' ~ $ABOUT_YOU)
+      or (is_untagged and 'Neither' ~ $ABOUT_YOU)
 
     #" True for the three nationwide credit bureaus (Equifax, Experian, TransUnion)
     is_credit_bureau is company = 'EQUIFAX, INC.' | 'Experian Information Solutions Inc.' | 'TRANSUNION INTERMEDIATE HOLDINGS, INC.'
@@ -477,4 +494,19 @@ query: issue_suggest is complaints -> {
   group_by: issue
   aggregate: complaint_count
   order_by: complaint_count desc
+}
+
+#" The three options of the "About you" menu, in the order they are shown (see matches_about_you for what each one means)
+source: about_you_options is duckdb.sql("""
+  SELECT * FROM (VALUES
+    ('62 or older', 1),
+    ('Servicemember, veteran or military family', 2),
+    ('Neither', 3)
+  ) AS t(about_you, sort_order)
+""")
+
+#" About you menu options: 62 or older, Servicemember, veteran or military family, Neither
+query: about_you_suggest is about_you_options -> {
+  group_by: about_you, sort_order
+  order_by: sort_order
 }

@@ -35,6 +35,7 @@ const CSS = `
 .sf-big { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .sf-big .num { font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .sf-big .txt { font-size: 22px; color: ${C.text}; }
+.sf-fix { font-size: 16px; color: ${C.sub}; margin-top: 8px; }
 .sf-label { display: inline-block; margin-top: 16px; font-size: 18px; font-weight: 700; padding: 6px 14px; border-radius: 999px; }
 .sf-label.good { background: #E3F3EB; color: #146C4C; }
 .sf-label.low { background: #EEF0F3; color: ${C.text}; }
@@ -64,24 +65,29 @@ export default function Dashboard({ givens }) {
   const odds = useRows("odds", givens);
   const chan = useRows("by_channel", givens);
   const rel = useRows("reliability", givens);
+  const lab = useRows("advice_label", givens);        // Model B's advice; ignores About you
   const goTo = useGoTo();
   const v = odds.rows[0] || {};
   const r = rel.rows[0] || {};
   const n = v.eval_count || 0;
   const enough = n >= MIN_N;
   const anyPick = usePicked("PRODUCT").length + usePicked("ISSUE").length + usePicked("COMPANY").length > 0;
+  const aboutPicked = usePicked("ABOUT_YOU").length > 0;
+  const share = (lab.rows[0] || {}).advice_file_share;
+  // Money back much lower than relief: most relief was a fix (a corrected report or account), not money.
+  const mostlyFixes = enough && v.pct_relief >= 0.05 && v.pct_monetary < 0.5 * v.pct_relief;
 
   let label = null;
-  if (odds.ready && !odds.loading) {
+  if (odds.ready && !odds.loading && lab.ready && !lab.loading) {
     label = !enough ? <span className="sf-label none">Not enough similar complaints to say</span>
-      : !anyPick ? <span className="sf-label low">Average for all complaints</span>
-      : v.advice_file_share >= 0.5 ? <span className="sf-label good">Better odds than most</span>
+      : !anyPick ? (aboutPicked ? null : <span className="sf-label low">Average for all complaints</span>)
+      : share >= 0.5 ? <span className="sf-label good">Better odds than most</span>
       : <span className="sf-label low">Lower odds than most. Still free to try.</span>;
   }
 
   return (
-    <PageShell current="advice" title="Should I File?" menus={["PRODUCT", "ISSUE", "COMPANY"]}
-      intro="Pick your product, issue and company above."
+    <PageShell current="advice" title="Should I File?" menus={["PRODUCT", "ISSUE", "COMPANY", "ABOUT_YOU"]}
+      sortedMenus={{ PRODUCT: "All products", ISSUE: "All issues", COMPANY: "All companies", ABOUT_YOU: "Optional" }}
       footer={<>Data: <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">CFPB Consumer Complaint Database</a>, January 2025 – October 2026.</>}>
       <style>{CSS}</style>
       <ErrorNote error={odds.error} />
@@ -94,6 +100,7 @@ export default function Dashboard({ givens }) {
               <span className="txt">of complaints like yours got relief, {inWords(v.pct_relief)}.</span>
             </div>
           ) : null}
+        {mostlyFixes && <div className="sf-fix">Mostly fixes, like a corrected record, not money.</div>}
         {label}
       </section>
 
@@ -106,7 +113,7 @@ export default function Dashboard({ givens }) {
       {enough && <Tip rows={chan.rows} />}
 
       <p className="sf-rel">
-        How reliable is this? Our advice was right {pct(r.advice_file_precision)} of the time, vs. {pct(r.eval_relief_rate)} for guessing.{" "}
+        How reliable is this? Right {pct(r.advice_file_precision)} of the time (guessing: {pct(r.eval_relief_rate)}).{" "}
         <button onClick={() => goTo("evaluation")}>See Model Check</button>
       </p>
     </PageShell>
