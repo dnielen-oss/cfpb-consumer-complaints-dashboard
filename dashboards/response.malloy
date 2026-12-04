@@ -26,7 +26,7 @@ query: outcomes_by_year is filtered -> {
 
 // The model's relief_by_channel view plus the overall relief rate for the reference line.
 query: channel_relief is filtered -> relief_by_channel + {
-  aggregate: overall_relief is all(relief_count) / all(complaint_count)
+  aggregate: overall_relief is all(pct_relief)          // the model's relief rate over ALL rows of the chart
 }
 
 query: consumer_groups is filtered -> {

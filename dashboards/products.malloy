@@ -57,7 +57,7 @@ query: relief_by_issue is product_filtered -> {
   aggregate:
     complaint_count
     pct_relief
-    overall_relief is all(relief_count) / all(complaint_count)
+    overall_relief is all(pct_relief)          // the model's relief rate over ALL rows of the chart
   order_by: complaint_count desc
   limit: 15
 }

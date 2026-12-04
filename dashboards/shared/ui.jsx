@@ -1,4 +1,4 @@
-// Shared by all five pages: colors, CSS, chart theme, page frame (header, page tabs,
+// Shared by all six pages: colors, CSS, chart theme, page frame (header, page tabs,
 // sticky filter bar), number formats, and the cards/tables/charts every page uses.
 // Each page's .malloy file owns its queries; its .jsx only lays them out with these pieces.
 import React, { useRef, useState } from "react";
@@ -116,8 +116,9 @@ export const PAGES = [
   { slug: "products", label: "Products & Issues" },
   { slug: "geography", label: "Geography" },
   { slug: "response", label: "Response & Resolution" },
+  { slug: "evaluation", label: "Is It Worth Filing?" },
 ];
-const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE"];
+const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF"];
 
 // Page tabs. Switching pages asks the host page to navigate (the same message malloyyo's own
 // drill links use) and hands it every menu value, so the selections carry over in the URL.
@@ -140,7 +141,11 @@ function Tabs({ current }) {
   );
 }
 
-export function PageShell({ current, title, intro, extraFilters, children }) {
+// The menus in the sticky bar. A page can pass its own list (the evaluation page has no
+// Years menu, because its period is fixed, and adds the cutoff slider).
+const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
+
+export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -151,10 +156,9 @@ export function PageShell({ current, title, intro, extraFilters, children }) {
         </div>
         <div className="cf-filters"><div className="cf-filters-inner">
           <Controls>
-            <Given name="STATE" />
-            <Given name="PRODUCT_GROUPS" />
-            <Given name="COMPANY" placeholder="Any company" />
-            <Given name="YEAR_RANGE" />
+            {menus.map((name) => (
+              <Given key={name} name={name} {...(name === "COMPANY" ? { placeholder: "Any company" } : {})} />
+            ))}
             {extraFilters}
           </Controls>
         </div></div>

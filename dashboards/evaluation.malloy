@@ -1,0 +1,57 @@
+##! experimental.givens
+##! experimental.access_modifiers
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+
+// Page 6: Is it worth filing? Rule A vs. Model B. Layout: evaluation.jsx.
+// Every query here uses only the evaluation period (finished complaints received Jan 2025 -
+// Oct 2026; the models learned from 2023-2024). Menus: State, Product category, Company and
+// the worth-filing cutoff. Years received does not apply: the period is fixed.
+
+#" Evaluated complaints (finished, received Jan 2025 - Oct 2026) narrowed by the State, Product category and Company menus, with each model's score as a whole number 0-100
+source: evaluated is complaints extend {
+  where:
+    is_evaluated,
+    state ~ $STATE,
+    product_group ~ $PRODUCT_GROUPS,
+    company ~ $COMPANY
+  dimension:
+    #" Rule A's score (the 2023-2024 relief rate of the complaint's product), 0-100
+    rule_a_score is score_a
+    #" Model B's score (product + issue, company and filing channel, learned from 2023-2024), 0-100
+    model_b_score is score_b
+}
+
+#" The same complaints without the Product category menu, so every category stays on the chart and the picked ones are highlighted
+source: evaluated_all_products is complaints extend {
+  where:
+    is_evaluated,
+    state ~ $STATE,
+    company ~ $COMPANY
+}
+
+#" Rule A vs. Model B on the evaluated complaints at the chosen cutoff: n, base rate, precision, recall, F1, lift, false hope and share flagged, plus the counts behind them
+# artifact { title="Is It Worth Filing?" }
+query: evaluation is evaluated -> model_scorecard + {
+  aggregate:
+    model_a_flagged, model_b_flagged
+    relief_count
+}
+
+#" Where each model wins or struggles: the scorecard per product category (ignores the Product category menu)
+query: by_product is evaluated_all_products -> model_by_product_group + {
+  aggregate: model_a_flagged, model_b_flagged, relief_count
+}
+
+#" How many evaluated complaints got each Model B score, and how many of them got relief; the page adds these up to draw precision and recall at every cutoff
+query: model_b_scores is evaluated -> {
+  group_by: model_b_score
+  aggregate: eval_count, relief_count
+  order_by: model_b_score
+}
+
+#" The same for Rule A's score
+query: rule_a_scores is evaluated -> {
+  group_by: rule_a_score
+  aggregate: eval_count, relief_count
+  order_by: rule_a_score
+}

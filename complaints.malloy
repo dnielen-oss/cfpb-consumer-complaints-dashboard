@@ -38,6 +38,7 @@ given:
   # label="Worth-filing cutoff (score)" range_min=0 range_max=100
   CUTOFF :: filter<number> is f'[50 to 100]'
 
+#" The raw complaint file, one row per complaint, exactly as stored (CFPB column names plus score_a and score_b). Not exported: use the complaints source, which hides the raw columns behind defined fields.
 source: complaints_table is duckdb.table('docs/cfpb_complaints.parquet')
 
 #" CFPB consumer complaints (Dec 2011 to Nov 2026): how often complaints get relief or a late response, by product, issue, company, state, channel and year, and how well two "is it worth filing?" models (Rule A vs. Model B) predict relief.

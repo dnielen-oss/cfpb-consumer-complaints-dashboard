@@ -5,6 +5,7 @@ import "../population.malloy"
 
 // The four menus, applied once. Every page's queries start from `filtered`,
 // so every chart on every page follows every menu.
+#" Complaints narrowed by all four dashboard menus (State, Product category, Company, Years received)
 source: filtered is complaints extend {
   where:
     state ~ $STATE,
@@ -15,6 +16,7 @@ source: filtered is complaints extend {
 
 // For charts that compare states or companies: every menu EXCEPT the State (or Company) menu,
 // so all states (companies) stay on the chart and the picked one is drawn in the accent color.
+#" Complaints narrowed by every menu except State, joined to state population; for charts that compare states
 source: filtered_except_state is complaints extend {
   where:
     product_group ~ $PRODUCT_GROUPS,
@@ -23,6 +25,7 @@ source: filtered_except_state is complaints extend {
   join_one: pop is state_population on state = pop.state_code
 }
 
+#" Complaints narrowed by every menu except Company; for charts that compare companies
 source: filtered_except_company is complaints extend {
   where:
     state ~ $STATE,
