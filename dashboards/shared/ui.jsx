@@ -164,7 +164,7 @@ function SortedSelect({ name, emptyText }) {
 
 // "Clear filters": puts every menu on the page back to its default (as declared in the model).
 // Disabled while nothing is set.
-function ClearFilters() {
+export function ClearFilters() {
   const states = GIVEN_NAMES.map((n) => useGiven(n)).filter((g) => g.spec);
   const norm = (v) => (v === undefined || v === null ? "" : String(v));
   const atDefault = states.every((g) => norm(g.value) === norm(g.spec.default));
@@ -190,7 +190,7 @@ function Tabs({ current }) {
   );
 }
 
-// The menus in the sticky bar. A page can pass its own list (the evaluation page has no
+// The menus in the sticky bar (none: no bar; Model Check puts its menus lower on the page). A page can pass its own list (the evaluation page has no
 // Years menu, because its period is fixed, and adds the cutoff slider).
 const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
 const PLACEHOLDERS = { COMPANY: "Any company", ABOUT_YOU: "Optional" };
@@ -204,7 +204,7 @@ export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT
           <span className="cf-brand">CFPB Consumer Complaints</span>
           <Tabs current={current} />
         </div>
-        <div className="cf-filters"><div className="cf-filters-inner">
+        {menus.length > 0 && <div className="cf-filters"><div className="cf-filters-inner">
           <div className="cf-controls"><Controls>
             {menus.map((name) => sortedMenus[name]
               ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} />
@@ -212,7 +212,7 @@ export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT
             {extraFilters}
           </Controls></div>
           <ClearFilters />
-        </div></div>
+        </div></div>}
       </div>
       <main className="cf-main">
         <header>

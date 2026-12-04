@@ -42,7 +42,7 @@ given:
   # label="About you" suggest { query=about_you_suggest dimension=about_you }
   ABOUT_YOU :: filter<string> is f''
   // Model evaluation: the scores that count as "worth filing" (the lower end is the cutoff).
-  # label="How picky the advice is (cutoff)" range_min=0 range_max=100
+  # label="Decision threshold (cutoff)" range_min=0 range_max=100
   CUTOFF :: filter<number> is f'[50 to 100]'
 
 #" The raw complaint file, one row per complaint, exactly as stored (CFPB column names plus score_a and score_b). Not exported: use the complaints source, which hides the raw columns behind defined fields.
