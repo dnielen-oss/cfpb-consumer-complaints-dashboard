@@ -19,6 +19,14 @@ const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
 const times = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2) + "×");
 
 // The cutoff menu holds a filter expression such as "[50 to 100]". The lower end is the cutoff.
+// The Cutoff menu: one choice of three. Each value is the CUTOFF filter expression (score in [N to 100]),
+// so the KPI cards and category charts work exactly as with the old two-handle slider.
+const CUTOFF_CHOICES = [
+  { value: "[30 to 100]", text: "30" },
+  { value: "[50 to 100]", text: "50 (recommended)" },
+  { value: "[70 to 100]", text: "70" },
+];
+
 function useCutoff() {
   const { value } = useGiven("CUTOFF");
   const nums = String(value ?? "[50 to 100]").match(/\d+(\.\d+)?/g) || ["50"];
@@ -132,7 +140,9 @@ export default function Dashboard({ givens }) {
   return (
     <PageShell current="evaluation" kicker="Model Evaluation"
       title="Which model, and at what cutoff, should we use to identify complaints likely to receive relief?"
-      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ PRODUCT_GROUPS: "All product categories", ABOUT_YOU: "Optional" }}>
+      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ PRODUCT_GROUPS: "All product categories", ABOUT_YOU: "All consumers" }}
+      labels={{ ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
+      fixedMenus={{ CUTOFF: CUTOFF_CHOICES }}>
       <style>{PAGE_CSS}</style>
 
       <div className="mc-models">
@@ -149,7 +159,7 @@ export default function Dashboard({ givens }) {
           : none ? <p style={{ margin: "6px 0 0" }}>No finished complaints match these menu choices. Try Clear filters.</p>
           : bEmpty ? <p style={{ margin: "6px 0 0" }}>At a cutoff of {cut} Model B never says yes. Lower the cutoff.</p>
           : reco.rows[0] ? recommendation(reco.rows[0], check.rows) : <p style={{ margin: "6px 0 0" }}>Loading…</p>}
-        <span className="small">Based on cutoff 50; the cutoff slider at the top explores other cutoffs. n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026; both models learned only from 2023–2024.</span>
+        <span className="small">Based on cutoff 50. Use the Cutoff menu to compare 30 and 70. n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026; both models learned only from 2023–2024.</span>
       </div>
 
       {/* a. Which is more precise, which catches more, which is better overall */}
@@ -199,7 +209,7 @@ export default function Dashboard({ givens }) {
         Method: both models learned only from finished complaints received in 2023–2024 and are evaluated on finished complaints received January 2025
         to October 2026 (“In progress” complaints have no outcome yet). Relief was more common in 2023–2024 (48.6%), so the scores run high: read them as
         a ranking. Precision is measured across many complaints; it is not one person's chance of relief, and relief is not a judgment on whether a
-        complaint was legally valid. The About you menu uses the CFPB's optional, self-reported tags.
+        complaint was legally valid. The Consumer group menu uses the CFPB's optional, self-reported tags.
       </p>
     </PageShell>
   );

@@ -149,7 +149,7 @@ function menuCase(text) {
 // A dropdown whose options are sorted A-Z and shown in title case ("Credit Card"). The value
 // committed is still the exact CFPB value (escaped with filters.oneOf), so filtering is unchanged.
 // emptyText is the "no filter" choice, e.g. "All products" or "Optional".
-function SortedSelect({ name, emptyText }) {
+function SortedSelect({ name, emptyText, label }) {
   const { value } = useGiven(name);
   const { options } = useOptions(name);
   const list = (options || []).filter((o) => o != null && o !== "").map(String)
@@ -160,7 +160,7 @@ function SortedSelect({ name, emptyText }) {
     const vals = filters.values(value);
     opts.push({ value, text: vals ? vals.map(menuCase).join(", ") : value });
   }
-  return <Select given={name} options={opts} />;
+  return <Select given={name} options={opts} label={label} />;
 }
 
 // "Clear filters": puts every menu on the page back to its default (as declared in the model).
@@ -196,7 +196,9 @@ function Tabs({ current }) {
 const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
 const PLACEHOLDERS = { COMPANY: "Any company", ABOUT_YOU: "Optional" };
 
-export function PageShell({ current, title, kicker, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, footer, children }) {
+// labels: per-page menu captions ({ ABOUT_YOU: "Consumer group" }); fixedMenus: menus with a fixed
+// list of {value, text} choices, where value is the filter expression (e.g. CUTOFF "[50 to 100]").
+export function PageShell({ current, title, kicker, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, labels = {}, fixedMenus = {}, footer, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -207,9 +209,11 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
         </div>
         {menus.length > 0 && <div className="cf-filters"><div className="cf-filters-inner">
           <div className="cf-controls"><Controls>
-            {menus.map((name) => sortedMenus[name]
-              ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} />
-              : <Given key={name} name={name} {...(PLACEHOLDERS[name] ? { placeholder: PLACEHOLDERS[name] } : {})} />)}
+            {menus.map((name) => fixedMenus[name]
+              ? <Select key={name} given={name} options={fixedMenus[name]} label={labels[name]} />
+              : sortedMenus[name]
+              ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} label={labels[name]} />
+              : <Given key={name} name={name} {...(labels[name] ? { label: labels[name] } : {})} {...(PLACEHOLDERS[name] ? { placeholder: PLACEHOLDERS[name] } : {})} />)}
             {extraFilters}
           </Controls></div>
           <ClearFilters />
