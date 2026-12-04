@@ -68,10 +68,10 @@ place in it is saved in the URL. Menu choices also carry over when you switch pa
 3. **Who gets relief?** About a third of all finished complaints (35.7%, not counting "In progress"
    complaints) end with money back or another fix.
    Online complaint filers get relief more often than phone/mail filers, with online filers getting
-   relief about 35% of the time and phone and mail filers about 20% of the time. Furthermore, older
-   Americans (21.0%) and servicemembers (24.5%) get relief less often than everyone else (35.0%), but
-   when they do, it's more often monetary relief: 8.3% of older Americans' complaints and 2.7% of
-   servicemembers' complaints end up getting money back, compared to 1.0% for everyone else.
+   relief about 36% of the time and phone and mail filers about 19% of the time. Furthermore, older
+   Americans (21.3%) and servicemembers (24.8%) get relief less often than everyone else (36.3%), but
+   when they do, it's more often monetary relief: 8.4% of older Americans' complaints and 2.8% of
+   servicemembers' complaints end up getting money back, compared to 1.1% for everyone else.
 
 ## How It Is Built
 
