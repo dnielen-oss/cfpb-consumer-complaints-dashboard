@@ -1,241 +1,17 @@
 ##! experimental.givens
+##! experimental.access_modifiers
 
-// CFPB Consumer Complaint Database: the semantic model from my Chapter 14a notebook
-// (original/semantic_model.malloynb), moved into a .malloy file and given dashboard menus.
+// CFPB Consumer Complaint Database: my semantic model, improved for the "Is it worth filing?"
+// model evaluation. The version from before this change is model_before.malloy.
 // One row = one consumer complaint sent to the CFPB about a financial product and company.
 //
-// Data: Option A. docs/cfpb_complaints.parquet is a slim copy of my Hugging Face file
-// (DNielen/cfpb-consumer-complaints, complaints_zstd.parquet, 149 MB): every row (19,170,856),
-// but only the 13 columns the dashboard uses (no zip_code or complaint_id), so it is 38.5 MB.
-// I first queried the Hugging Face file directly (Option B), but the 5-page dashboard sends
-// so many requests that Hugging Face answered "HTTP 429 Too Many Requests".
-
-#" CFPB consumer complaints (Dec 2011 to Nov 2026): volume, timely-response, relief and public-response rates by product, company, state, channel and year.
-#(agent) One row is one complaint. Prefer complaint_count and the pct_* measures; pct_relief counts monetary and non-monetary relief.
-source: complaints is duckdb.table('docs/cfpb_complaints.parquet') extend {
-  rename:
-    company_response is company_response_to_consumer
-    public_response is company_public_response
-
-  dimension:
-    #" True when the company submitted a timely response (timely_response = true)
-    is_timely is timely_response = true
-
-    #" True when the complaint closed with consumer relief: monetary, non-monetary, or the older
-    #" 'Closed with relief' code (used Dec 2011 - May 2012, before the CFPB split relief into two kinds)
-    is_relief is company_response = 'Closed with monetary relief' | 'Closed with non-monetary relief' | 'Closed with relief'
-
-    #" True when the company did not respond on time (timely_response = false), including no response at all
-    is_late is timely_response = false
-
-    #" How the complaint was closed, grouped for charts. 'Relief (older code)' is the 'Closed with relief'
-    #" code used Dec 2011 - May 2012; 'Other / older codes' holds 'Closed' and 'Closed without relief'
-    #" (used until 2017) and the 21 complaints with no response code.
-    # label="How it was closed"
-    outcome_group is company_response ?
-      pick 'Monetary relief' when 'Closed with monetary relief'
-      pick 'Non-monetary relief' when 'Closed with non-monetary relief'
-      pick 'Relief (older code)' when 'Closed with relief'
-      pick 'Closed with explanation' when 'Closed with explanation'
-      pick 'In progress' when 'In progress'
-      pick 'Untimely / no response' when 'Untimely response'
-      else 'Other / older codes'
-
-    #" Month the CFPB received the complaint
-    # label="Month"
-    received_month is date_received.month
-
-    #" False for the last month in the data (November 2026), which only has its first two weeks
-    is_complete_month is date_received < @2026-11-01
-
-    #" Days from the CFPB receiving the complaint to sending it to the company
-    days_to_company is days(date_received to date_sent_to_company)
-
-    #" Days to send to the company, in buckets
-    # label="Days to reach the company"
-    days_to_company_bucket is days_to_company ?
-      pick 'Same day' when < 1
-      pick '1 day' when 1
-      pick '2-7 days' when <= 7
-      pick '8-30 days' when <= 30
-      else 'More than 30 days'
-
-    #" Sub-product, with missing values labelled
-    # label="Sub-product"
-    subproduct_label is coalesce(subproduct, '(no sub-product)')
-
-    #" Issue, with missing values labelled
-    # label="Issue"
-    issue_label is coalesce(issue, '(no issue)')
-
-    #" Sub-issue, with missing values labelled
-    # label="Sub-issue"
-    subissue_label is coalesce(subissue, '(no sub-issue)')
-
-    #" Public response, with no response labelled
-    # label="Public response"
-    public_response_label is coalesce(public_response, 'No public response')
-
-    #" Consumer group from the CFPB's tags (Older American = 62 or older; Servicemember = military, veteran or family)
-    # label="Consumer group"
-    consumer_group is tags ?
-      pick 'Older American' when 'Older American'
-      pick 'Servicemember' when 'Servicemember'
-      pick 'Both' when 'Older American, Servicemember'
-      else 'All others'
-
-    #" True for the three nationwide credit bureaus (Equifax, Experian, TransUnion)
-    is_credit_bureau is company = 'EQUIFAX, INC.' | 'Experian Information Solutions Inc.' | 'TRANSUNION INTERMEDIATE HOLDINGS, INC.'
-
-    #" True when the company provided a public response
-    is_public_response is public_response is not null
-
-    #" True when the complaint originated in Washington State (state = 'WA')
-    is_washington is state = 'WA'
-
-    #" Calendar year the CFPB received the complaint
-    # label="Year" number="0"
-    received_year is year(date_received)
-
-    #" Groups submission methods into Digital (Web/App), Phone & Mail, or Referral / Other
-    # label="Channel"
-    channel_group is submitted_via ?
-      pick 'Digital (Web/App)' when 'Web' | 'Web Referral' | 'Mobile'
-      pick 'Phone & Mail' when 'Phone' | 'Postal mail' | 'Fax'
-      else 'Referral / Other'
-
-    #" Consolidates CFPB product labels into five high-level financial categories
-    # label="Product category"
-    product_group is product ?
-      pick 'Credit Reporting' when 'Credit reporting or other personal consumer reports' | 'Credit reporting, credit repair services, or other personal consumer reports' | 'Credit reporting'
-      pick 'Debt Collection' when 'Debt collection'
-      pick 'Banking & Cards' when 'Checking or savings account' | 'Credit card' | 'Credit card or prepaid card'
-      pick 'Loans & Mortgages' when 'Mortgage' | 'Student loan' | 'Vehicle loan or lease' | 'Payday loan, title loan, or personal loan'
-      else 'Other Financial Services'
-
-  measure:
-    #" Total number of consumer complaints
-    # label="Complaints" number="#,##0"
-    complaint_count is count()
-
-    #" Complaints where the company submitted a timely response
-    timely_count is complaint_count { where: is_timely }
-
-    #" Complaints closed with monetary or non-monetary consumer relief
-    relief_count is complaint_count { where: is_relief }
-
-    #" Complaints where the company provided a public response
-    public_response_count is complaint_count { where: is_public_response }
-
-    #" Complaints submitted from Washington State
-    wa_complaint_count is complaint_count { where: is_washington }
-
-    #" Share of all complaints that received a timely response
-    # label="Timely response" percent
-    pct_timely is timely_count / complaint_count
-
-    #" Share of all complaints that resulted in monetary or non-monetary relief
-    # label="Relief rate" percent
-    pct_relief is relief_count / complaint_count
-
-    #" Share of all complaints that included a company public response
-    # label="Public response" percent
-    pct_public_response is public_response_count / complaint_count
-
-    #" Complaints the company answered late or not at all
-    # label="Late / no response"
-    late_count is complaint_count { where: is_late }
-
-    #" Share of complaints answered late or not at all
-    # label="Late / no response" percent
-    pct_late is late_count / complaint_count
-
-    #" Complaints closed with money back
-    monetary_count is complaint_count { where: company_response = 'Closed with monetary relief' }
-
-    #" Share of complaints closed with money back
-    # label="Monetary relief" percent
-    pct_monetary is monetary_count / complaint_count
-
-    #" Complaints coded 'Untimely response' (the company never answered)
-    untimely_code_count is complaint_count { where: company_response = 'Untimely response' }
-
-  view:
-    #" Annual trend of total complaint volume from 2011 to 2026
-    # line_chart { x=received_year y=complaint_count zero_baseline=true }
-    by_year is {
-      group_by: received_year
-      aggregate: complaint_count
-      order_by: received_year asc
-    }
-
-    #" Complaint volume, timely response rate, and relief rate across the five consolidated product categories
-    # bar_chart { x=product_group y=complaint_count }
-    by_product_group is {
-      group_by: product_group
-      aggregate: complaint_count, pct_timely, pct_relief
-      order_by: complaint_count desc
-    }
-
-    #" Top 10 companies ranked by total complaint volume alongside timely response and relief rates
-    top_companies is {
-      # label="Company"
-      group_by: company
-      aggregate: complaint_count, pct_timely, pct_relief
-      order_by: complaint_count desc
-      limit: 10
-    }
-
-    #" Consumer relief rate and complaint volume across grouped submission channels
-    # bar_chart { x=channel_group y=pct_relief }
-    relief_by_channel is {
-      group_by: channel_group
-      aggregate: pct_relief, complaint_count
-      order_by: pct_relief desc
-    }
-
-    #" Top 10 specific consumer issues by complaint volume, with timely response and relief rates
-    // A table, not a bar chart: the chart cut the long issue names to unreadable stubs.
-    top_issues is {
-      # label="Issue"
-      group_by: issue
-      aggregate: complaint_count, pct_timely, pct_relief
-      order_by: complaint_count desc
-      limit: 10
-    }
-
-    #" Complaint volume by US state, drawn as a map
-    # shape_map
-    by_state is {
-      # label="State"
-      group_by: state
-      aggregate: complaints is complaint_count
-      order_by: complaints desc
-    }
-
-    #" Companies with at least 1,000 complaints that respond on time least often.
-    #" Leaves out placeholder records whose EVERY complaint is coded 'Untimely response'
-    #" (in this data: 'Servicer under contract with Federal Student Aid', 7,900 complaints,
-    #" Dec 2024 - Oct 2026, 0% timely and 0% relief) - a routing label, not a company's track record.
-    slowest_companies is {
-      # label="Company"
-      group_by: company
-      aggregate: pct_timely, complaint_count, pct_relief, pct_late, late_count
-      having: complaint_count >= 1000 and untimely_code_count < complaint_count
-      order_by: pct_timely asc
-      limit: 10
-    }
-
-    #" Nested channel breakdown pairing complaint volume and response rates with annual trends, product mix, and top 5 companies
-    channel_profile is {
-      group_by: channel_group
-      aggregate: complaint_count, pct_timely, pct_relief
-      nest:
-        by_year
-        by_product_group
-        top_5_companies is top_companies + { limit: 5 }
-    }
-}
+// Data: Option A. docs/cfpb_complaints.parquet: every complaint (19,170,856) with 13 of the
+// CFPB's columns, plus two model scores added by scripts/add_scores.mjs:
+//   score_a  Rule A (baseline): the 2023-2024 relief rate of the complaint's product, 0-100.
+//   score_b  Model B: the 2023-2024 relief rate of the complaint's product + issue, adjusted by
+//            how much more or less often its company and its filing channel (online vs. phone,
+//            mail, referral) got relief in 2023-2024. 0-100 in steps of 5.
+// Both scores exist only for complaints received from January 2025 on, the evaluation period.
 
 // ---------------------------------------------------------------------------
 // Dashboard menus. Each given becomes a control; f'' means "no filter" (all data).
@@ -258,9 +34,361 @@ given:
   DRILL_SUBPRODUCT :: filter<string> is f''
   # label="Drill: issue"
   DRILL_ISSUE :: filter<string> is f''
+  // Model evaluation: the scores that count as "worth filing" (the lower end is the cutoff).
+  # label="Worth-filing cutoff (score)" range_min=0 range_max=100
+  CUTOFF :: filter<number> is f'[50 to 100]'
+
+source: complaints_table is duckdb.table('docs/cfpb_complaints.parquet')
+
+#" CFPB consumer complaints (Dec 2011 to Nov 2026): how often complaints get relief or a late response, by product, issue, company, state, channel and year, and how well two "is it worth filing?" models (Rule A vs. Model B) predict relief.
+#(agent) One row is one complaint. "Relief" always means is_relief (closed with monetary or non-monetary relief, or the older 'Closed with relief' code). For relief rates use pct_relief, which divides by FINISHED complaints only ("In progress" complaints have no outcome yet); never divide relief by complaint_count yourself.
+#(agent) To compare the two models use the model_a_* and model_b_* measures. They only count complaints received January 2025 to October 2026 that have an outcome (the evaluation period; the models learned from 2023-2024), and a complaint is "flagged as worth filing" when its score falls in $CUTOFF (default 50 or higher). Never compute precision, recall or accuracy yourself, and never report accuracy: a model that always says "don't file" is about 64% accurate and useless.
+#(agent) score_a and score_b are internal and are ranking scores, not probabilities: the models learned from 2023-2024, when relief was more common, so the scores run high. When asked how likely relief is, answer with pct_relief or a model's precision, not with a score.
+source: complaints is complaints_table include {
+  public: *
+  internal:
+    company_response_to_consumer, company_public_response, timely_response,
+    submitted_via, tags, date_sent_to_company, score_a, score_b
+} extend {
+  dimension:
+    // --- Outcomes -------------------------------------------------------------
+    #" True when the complaint is finished: it has a response code and it is not "In progress". Only finished complaints count in relief rates.
+    is_finished is company_response_to_consumer is not null and company_response_to_consumer != 'In progress'
+
+    #" True when the complaint closed with consumer relief: monetary, non-monetary, or the older 'Closed with relief' code (Dec 2011 - May 2012, before the CFPB split relief into two kinds)
+    is_relief is company_response_to_consumer = 'Closed with monetary relief' | 'Closed with non-monetary relief' | 'Closed with relief'
+
+    #" True when the complaint closed with money back ('Closed with monetary relief')
+    is_monetary is company_response_to_consumer = 'Closed with monetary relief'
+
+    #" True when the company submitted a timely response (the CFPB's timely_response = true)
+    is_timely is timely_response = true
+
+    #" True when the company did not respond on time (timely_response = false), including no response at all
+    is_late is timely_response = false
+
+    #" How the complaint was closed, grouped for charts. 'Relief (older code)' is the 'Closed with relief' code used Dec 2011 - May 2012; 'Other / older codes' holds 'Closed' and 'Closed without relief' (used until 2017) and the 21 complaints with no response code.
+    # label="How it was closed"
+    outcome_group is company_response_to_consumer ?
+      pick 'Monetary relief' when 'Closed with monetary relief'
+      pick 'Non-monetary relief' when 'Closed with non-monetary relief'
+      pick 'Relief (older code)' when 'Closed with relief'
+      pick 'Closed with explanation' when 'Closed with explanation'
+      pick 'In progress' when 'In progress'
+      pick 'Untimely / no response' when 'Untimely response'
+      else 'Other / older codes'
+
+    #" True when the company published a public response to the complaint
+    is_public_response is company_public_response is not null
+
+    #" The company's public response, with 'No public response' when there is none
+    # label="Public response"
+    public_response_label is coalesce(company_public_response, 'No public response')
+
+    // --- Time -----------------------------------------------------------------
+    #" Calendar year the CFPB received the complaint
+    # label="Year" number="0"
+    received_year is year(date_received)
+
+    #" Month the CFPB received the complaint
+    # label="Month"
+    received_month is date_received.month
+
+    #" False for the last month in the data (November 2026), which only has its first two weeks
+    is_complete_month is date_received < @2026-11-01
+
+    #" Days from the CFPB receiving the complaint to sending it to the company
+    days_to_company is days(date_received to date_sent_to_company)
+
+    #" Days from the CFPB receiving the complaint to sending it to the company, in buckets
+    # label="Days to reach the company"
+    days_to_company_bucket is days_to_company ?
+      pick 'Same day' when < 1
+      pick '1 day' when 1
+      pick '2-7 days' when <= 7
+      pick '8-30 days' when <= 30
+      else 'More than 30 days'
+
+    // --- Who and what ---------------------------------------------------------
+    #" The CFPB's product names merged into five categories (the CFPB renamed some products over the years)
+    # label="Product category"
+    product_group is product ?
+      pick 'Credit Reporting' when 'Credit reporting or other personal consumer reports' | 'Credit reporting, credit repair services, or other personal consumer reports' | 'Credit reporting'
+      pick 'Debt Collection' when 'Debt collection'
+      pick 'Banking & Cards' when 'Checking or savings account' | 'Credit card' | 'Credit card or prepaid card'
+      pick 'Loans & Mortgages' when 'Mortgage' | 'Student loan' | 'Vehicle loan or lease' | 'Payday loan, title loan, or personal loan'
+      else 'Other Financial Services'
+
+    #" Sub-product, with '(no sub-product)' when it is missing
+    # label="Sub-product"
+    subproduct_label is coalesce(subproduct, '(no sub-product)')
+
+    #" Issue, with '(no issue)' when it is missing
+    # label="Issue"
+    issue_label is coalesce(issue, '(no issue)')
+
+    #" Sub-issue, with '(no sub-issue)' when it is missing
+    # label="Sub-issue"
+    subissue_label is coalesce(subissue, '(no sub-issue)')
+
+    #" How the complaint was filed: Digital (web or app), Phone & Mail (phone, postal mail, fax), or Referral / Other (sent on by another agency, email)
+    # label="Channel"
+    channel_group is submitted_via ?
+      pick 'Digital (Web/App)' when 'Web' | 'Web Referral' | 'Mobile'
+      pick 'Phone & Mail' when 'Phone' | 'Postal mail' | 'Fax'
+      else 'Referral / Other'
+
+    #" Consumer group from the CFPB's tags: Older American (62 or older), Servicemember (military, veteran or family), Both, or All others
+    # label="Consumer group"
+    consumer_group is tags ?
+      pick 'Older American' when 'Older American'
+      pick 'Servicemember' when 'Servicemember'
+      pick 'Both' when 'Older American, Servicemember'
+      else 'All others'
+
+    #" True for the three nationwide credit bureaus (Equifax, Experian, TransUnion)
+    is_credit_bureau is company = 'EQUIFAX, INC.' | 'Experian Information Solutions Inc.' | 'TRANSUNION INTERMEDIATE HOLDINGS, INC.'
+
+    #" True when the complaint came from Washington State (state = 'WA')
+    is_washington is state = 'WA'
+
+    // --- The two "is it worth filing?" models ---------------------------------
+    #" True for the complaints the models are graded on: received January 2025 to October 2026 and finished (not "In progress"). The models learned from 2023-2024, so they are never graded on complaints they learned from.
+    is_evaluated is is_finished and date_received >= @2025-01-01 and date_received < @2026-11-01
+
+    #" True when Rule A (baseline) says "worth filing": the 2023-2024 relief rate of the complaint's product is in the cutoff range ($CUTOFF, default 50 or higher)
+    is_flagged_a is score_a ~ $CUTOFF
+
+    #" True when Model B says "worth filing": its score (product + issue, company and filing channel, learned from 2023-2024) is in the cutoff range ($CUTOFF, default 50 or higher)
+    is_flagged_b is score_b ~ $CUTOFF
+
+    #" Model B's advice in words: 'Worth filing' when its score is in the cutoff range, otherwise 'Probably not'. Empty before 2025, when there are no scores.
+    # label="Model B says"
+    model_b_advice is
+      pick 'Worth filing' when is_flagged_b
+      pick 'Probably not' when score_b is not null
+      else null
+
+  measure:
+    // --- Volume and outcomes --------------------------------------------------
+    #" Number of complaints, including unfinished ("In progress") ones
+    # label="Complaints" number="#,##0"
+    complaint_count is count()
+
+    #" Number of finished complaints: complaints with an outcome, so not "In progress"
+    # label="Finished complaints" number="#,##0"
+    finished_count is count() { where: is_finished }
+
+    #" Complaints that closed with monetary or non-monetary relief
+    # label="Relief" number="#,##0"
+    relief_count is count() { where: is_relief }
+
+    #" Relief rate: complaints closed with relief / finished complaints ("In progress" complaints are left out of the denominator, because they have no outcome yet)
+    # label="Relief rate" percent
+    pct_relief is relief_count / finished_count
+
+    #" Complaints closed with money back
+    # label="Money back" number="#,##0"
+    monetary_count is count() { where: is_monetary }
+
+    #" Money-back rate: complaints closed with monetary relief / finished complaints
+    # label="Money back" percent
+    pct_monetary is monetary_count / finished_count
+
+    #" Complaints the company answered on time
+    timely_count is count() { where: is_timely }
+
+    #" Share of all complaints sent to the company that it answered on time
+    # label="Timely response" percent
+    pct_timely is timely_count / complaint_count
+
+    #" Complaints the company answered late or not at all (timely_response = false)
+    # label="Late / no response" number="#,##0"
+    late_count is count() { where: is_late }
+
+    #" Late-response rate: complaints answered late or not at all / all complaints sent to the company. Describes companies only; it is never a model input.
+    # label="Late / no response" percent
+    pct_late is late_count / complaint_count
+
+    #" Complaints where the company published a public response
+    public_response_count is count() { where: is_public_response }
+
+    #" Share of all complaints with a public response from the company
+    # label="Public response" percent
+    pct_public_response is public_response_count / complaint_count
+
+    #" Complaints coded 'Untimely response' (the company never answered)
+    untimely_code_count is count() { where: company_response_to_consumer = 'Untimely response' }
+
+    #" Complaints from Washington State
+    wa_complaint_count is count() { where: is_washington }
+
+    // --- Model evaluation (evaluation period only: Jan 2025 - Oct 2026, finished) ---
+    #" n for every model metric: finished complaints received January 2025 to October 2026
+    # label="Complaints evaluated" number="#,##0"
+    eval_count is count() { where: is_evaluated }
+
+    #" Base rate: the relief rate of the evaluated complaints (relief / evaluated complaints). Guessing at random would be right this often.
+    # label="Base relief rate" percent
+    eval_relief_rate is count() { where: is_evaluated and is_relief } / eval_count
+
+    #" Evaluated complaints Rule A flags as worth filing
+    # label="Rule A: flagged" number="#,##0"
+    model_a_flagged is count() { where: is_evaluated and is_flagged_a }
+
+    #" Evaluated complaints Model B flags as worth filing
+    # label="Model B: flagged" number="#,##0"
+    model_b_flagged is count() { where: is_evaluated and is_flagged_b }
+
+    #" Precision of Rule A: evaluated complaints Rule A flags as worth filing that got relief / all evaluated complaints Rule A flags. "When it says file, how often is it right?"
+    # label="Rule A precision" percent
+    model_a_precision is count() { where: is_evaluated and is_flagged_a and is_relief } / model_a_flagged
+
+    #" Precision of Model B: evaluated complaints Model B flags as worth filing that got relief / all evaluated complaints Model B flags. "When it says file, how often is it right?"
+    # label="Model B precision" percent
+    model_b_precision is count() { where: is_evaluated and is_flagged_b and is_relief } / model_b_flagged
+
+    #" Recall of Rule A: evaluated complaints that got relief and that Rule A flagged / all evaluated complaints that got relief. "If I would have won, would it have told me to file?"
+    # label="Rule A recall" percent
+    model_a_recall is count() { where: is_evaluated and is_flagged_a and is_relief } / count() { where: is_evaluated and is_relief }
+
+    #" Recall of Model B: evaluated complaints that got relief and that Model B flagged / all evaluated complaints that got relief. "If I would have won, would it have told me to file?"
+    # label="Model B recall" percent
+    model_b_recall is count() { where: is_evaluated and is_flagged_b and is_relief } / count() { where: is_evaluated and is_relief }
+
+    #" F1 of Rule A: 2 x precision x recall / (precision + recall), one number that balances the two
+    # label="Rule A F1" number="0.00"
+    model_a_f1 is 2 * model_a_precision * model_a_recall / (model_a_precision + model_a_recall)
+
+    #" F1 of Model B: 2 x precision x recall / (precision + recall), one number that balances the two
+    # label="Model B F1" number="0.00"
+    model_b_f1 is 2 * model_b_precision * model_b_recall / (model_b_precision + model_b_recall)
+
+    #" Lift of Rule A: Rule A's precision / the base relief rate of the same complaints. 1.0 = no better than guessing.
+    # label="Rule A lift" number="0.00x"
+    model_a_lift is model_a_precision / eval_relief_rate
+
+    #" Lift of Model B: Model B's precision / the base relief rate of the same complaints. 1.0 = no better than guessing.
+    # label="Model B lift" number="0.00x"
+    model_b_lift is model_b_precision / eval_relief_rate
+
+    #" False hope from Rule A: evaluated complaints Rule A flagged as worth filing that did NOT get relief / all it flagged (= 1 - precision)
+    # label="Rule A false hope" percent
+    model_a_false_hope_rate is 1 - model_a_precision
+
+    #" False hope from Model B: evaluated complaints Model B flagged as worth filing that did NOT get relief / all it flagged (= 1 - precision)
+    # label="Model B false hope" percent
+    model_b_false_hope_rate is 1 - model_b_precision
+
+    #" Share of evaluated complaints Rule A flags as worth filing
+    # label="Rule A: share flagged" percent
+    model_a_flag_rate is model_a_flagged / eval_count
+
+    #" Share of evaluated complaints Model B flags as worth filing
+    # label="Model B: share flagged" percent
+    model_b_flag_rate is model_b_flagged / eval_count
+
+  view:
+    #" Complaints per year, 2011 to 2026
+    # line_chart { x=received_year y=complaint_count zero_baseline=true }
+    by_year is {
+      group_by: received_year
+      aggregate: complaint_count
+      order_by: received_year asc
+    }
+
+    #" Complaints, timely-response rate and relief rate for each of the five product categories
+    # bar_chart { x=product_group y=complaint_count }
+    by_product_group is {
+      group_by: product_group
+      aggregate: complaint_count, pct_timely, pct_relief
+      order_by: complaint_count desc
+    }
+
+    #" The 10 companies with the most complaints, with their timely-response and relief rates
+    top_companies is {
+      # label="Company"
+      group_by: company
+      aggregate: complaint_count, pct_timely, pct_relief
+      order_by: complaint_count desc
+      limit: 10
+    }
+
+    #" Relief rate and complaints for each filing channel
+    # bar_chart { x=channel_group y=pct_relief }
+    relief_by_channel is {
+      group_by: channel_group
+      aggregate: pct_relief, complaint_count
+      order_by: pct_relief desc
+    }
+
+    #" The 10 most common issues, with their timely-response and relief rates
+    // A table, not a bar chart: the chart cut the long issue names to unreadable stubs.
+    top_issues is {
+      # label="Issue"
+      group_by: issue
+      aggregate: complaint_count, pct_timely, pct_relief
+      order_by: complaint_count desc
+      limit: 10
+    }
+
+    #" Complaints per US state, drawn as a map
+    # shape_map
+    by_state is {
+      # label="State"
+      group_by: state
+      aggregate: complaints is complaint_count
+      order_by: complaints desc
+    }
+
+    #" Companies with at least 1,000 complaints that respond on time least often. Leaves out placeholder records whose EVERY complaint is coded 'Untimely response' (in this data: 'Servicer under contract with Federal Student Aid', 7,900 complaints, Dec 2024 - Oct 2026, 0% timely and 0% relief): a routing label, not a company's track record.
+    slowest_companies is {
+      # label="Company"
+      group_by: company
+      aggregate: pct_timely, complaint_count, pct_relief, pct_late, late_count
+      having: complaint_count >= 1000 and untimely_code_count < complaint_count
+      order_by: pct_timely asc
+      limit: 10
+    }
+
+    #" Each filing channel's complaints, timely-response and relief rates, with its yearly trend, product mix and top 5 companies
+    channel_profile is {
+      group_by: channel_group
+      aggregate: complaint_count, pct_timely, pct_relief
+      nest:
+        by_year
+        by_product_group
+        top_5_companies is top_companies + { limit: 5 }
+    }
+
+    #" Rule A vs. Model B side by side on the evaluation period: n, base relief rate, and each model's precision, recall, F1, lift, false hope and share flagged
+    model_scorecard is {
+      aggregate:
+        eval_count, eval_relief_rate
+        model_a_precision, model_b_precision
+        model_a_recall, model_b_recall
+        model_a_f1, model_b_f1
+        model_a_lift, model_b_lift
+        model_a_false_hope_rate, model_b_false_hope_rate
+        model_a_flag_rate, model_b_flag_rate
+    }
+
+    #" Where each model wins or struggles: the model scorecard for each product category, largest first
+    model_by_product_group is {
+      group_by: product_group
+      aggregate:
+        eval_count, eval_relief_rate
+        model_a_precision, model_b_precision
+        model_a_recall, model_b_recall
+        model_a_lift, model_b_lift
+      where: is_evaluated
+      order_by: eval_count desc
+    }
+}
 
 // Each menu's options are the first column of its suggest query. Every suggest query
 // applies the OTHER menus, so picking a state narrows the product and company lists, etc.
+#" State menu options: states with complaints, narrowed by the other menus
 query: state_suggest is complaints -> {
   where:
     state is not null,
@@ -272,6 +400,7 @@ query: state_suggest is complaints -> {
   order_by: state
 }
 
+#" Product category menu options, narrowed by the other menus
 query: product_group_suggest is complaints -> {
   where:
     state ~ $STATE,
@@ -282,6 +411,7 @@ query: product_group_suggest is complaints -> {
   order_by: complaint_count desc
 }
 
+#" Company menu options: the 500 companies with the most complaints, narrowed by the other menus
 query: company_suggest is complaints -> {
   where:
     state ~ $STATE,
