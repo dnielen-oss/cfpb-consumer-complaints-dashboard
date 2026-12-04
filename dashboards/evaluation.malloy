@@ -41,6 +41,11 @@ query: cutoff_check is eval_categories -> {
   order_by: eval_count desc
 }
 
+#" The recommendation's first bullet: Model A vs. Model B at a fixed cutoff of 50 over all product categories (ignores the slider and the Product category menu)
+query: reco_overall is eval_categories -> {
+  aggregate: eval_count, eval_relief_rate, a50_precision, a50_lift, b50_precision, b50_lift
+}
+
 #" How many evaluated complaints got each Model B score, and how many of them got relief; the page adds these up to draw precision and recall at every cutoff
 query: model_b_scores is evaluated -> {
   group_by: model_b_score

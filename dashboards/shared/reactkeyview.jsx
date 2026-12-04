@@ -13,11 +13,10 @@ import { C, fmtPct, fmtInt } from "./ui.jsx";
 import { A_COLOR, B_COLOR } from "./keyview.jsx";
 
 const LABEL = 190;     // px for the category names
-const GAP = 40;        // px between two panels
 const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
 const TITLES = { precision: "Right when it says yes (precision)", recall: "Relief cases found (recall)" };
 
-const css = (plot) => `
+const css = (plot, GAP) => `
 .rk { position: relative; font-size: 13px; }
 .rk-row { display: flex; align-items: center; height: 50px; }
 .rk-label { width: ${LABEL}px; flex: none; text-align: right; padding-right: 10px; box-sizing: border-box; color: ${C.text}; font-size: 13px; }
@@ -53,7 +52,7 @@ function facts(r, model) {
   };
 }
 
-export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot = 640 }) {
+export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot = 640, gap: GAP = 40, titles = TITLES }) {
   const anyUnpicked = rows.some((r) => !r.picked);
   const [hover, setHover] = useState(null);       // { category, model, panel, top, left }
   const hovered = hover && rows.find((r) => r.product_group === hover.category);
@@ -109,9 +108,9 @@ export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot 
 
   return (
     <>
-      <style>{css(plot)}</style>
+      <style>{css(plot, GAP)}</style>
       <div className="rk" onMouseLeave={() => setHover(null)}>
-        {panels.length > 1 && <div className="rk-head">{panels.map((p) => <div key={p}>{TITLES[p]}</div>)}</div>}
+        {panels.length > 1 && <div className="rk-head">{panels.map((p) => <div key={p}>{titles[p]}</div>)}</div>}
         {rows.map((r) => (
           <div className="rk-row" key={r.product_group} style={{ opacity: anyUnpicked && !r.picked ? 0.35 : 1 }}>
             <div className="rk-label">{r.product_group}</div>
@@ -122,7 +121,7 @@ export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot 
           <div className="rk-axes">{panels.map((p) => (
             <div className="rk-axis" key={p}>{[0, 0.2, 0.4, 0.6, 0.8, 1].map((g) => <span key={g} style={{ left: g * plot }}>{Math.round(g * 100)}%</span>)}</div>
           ))}</div>
-          {panels.length === 1 && <div className="rk-axis-title">{TITLES[panels[0]]}</div>}
+          {panels.length === 1 && <div className="rk-axis-title">{titles[panels[0]]}</div>}
         </>}
 
         {tip === "card" && hovered && (
@@ -132,7 +131,7 @@ export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot 
               Relief cases found: <b>{fmtPct(f.recall)}</b><br />
               {fmtInt(f.found)} of {fmtInt(hovered.relief_count)} complaints that got relief<br />
               {f.recallVsA != null && <>vs. Model A: <b>{pts(f.recallVsA)}</b><br /></>}
-              <span className="muted">Benchmark: saying yes to everyone finds 100% · told {fmtPct(f.told)} yes</span>
+              <span className="muted">Benchmark: saying yes to everyone finds 100% · told {fmtPct(f.told)} yes · average relief rate {fmtPct(hovered.eval_relief_rate)}</span>
             </> : f.flagged ? <>
               Right when it says yes: <b>{fmtPct(f.precision)}</b><br />
               vs. the {fmtPct(hovered.eval_relief_rate)} average: <b>{pts(f.vsAvg)}</b><br />
