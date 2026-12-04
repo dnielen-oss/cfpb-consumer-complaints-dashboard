@@ -5,6 +5,9 @@ horizontal bars sorted by Model B's precision, starting at zero. Each category's
 rate is a dark tick, and a gray note marks where a model never says yes. It is visual 2 of the
 Model Evaluation page.
 
+**Chosen for the main dashboard: React.** The Model Evaluation page draws the key view with the same
+component as `eval_react` (`dashboards/shared/reactkeyview.jsx`).
+
 **Same query and menus on all three pages.** Each of `dashboards/eval_vega.malloy`,
 `eval_react.malloy` and `eval_plotly.malloy` runs
 `query: key_view is eval_categories -> precision_by_category`. That view is defined once, in
@@ -81,7 +84,10 @@ Debt Collection / Model B.
    - Fix: a per-bar text line instead, which reads "Model A never says yes here" in those categories.
 4. **Hover design 1, Plotly's default label:** "(74%, Debt Collection) Model B": the value and
    category only, no extras. `notes/layers/H-plotly-1-default.png`
-5. **Hover design 2, hovertemplate** (KEPT): precision, the gap vs. the average, the gap vs. Model A
+5. **Problem 3:** the custom hover printed the gap vs. the average as "+49.3%" while the other two
+   layers say "+49.3 pts" (it is a difference between two percentages).
+   - Fix: format the gap as text ("+49.3 pts") before handing it to Plotly.
+6. **Hover design 2, hovertemplate** (KEPT): precision, the gap vs. the average, the gap vs. Model A
    (or "Model A never says yes here") and told yes / n. `notes/layers/H-plotly-2-template.png`
-6. Plotly also shows its toolbar (download, zoom, pan) when you point at the chart. Zooming does not
+7. Plotly also shows its toolbar (download, zoom, pan) when you point at the chart. Zooming does not
    help a five-bar chart.

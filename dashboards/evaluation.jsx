@@ -4,12 +4,14 @@
 // Layout (Chapter 24): the decision and a takeaway that updates with the menus; a KPI strip
 // (Model A vs. Model B: precision, recall, lift, share told yes, each with benchmark, delta and n);
 // visual 1, precision and recall at every cutoff; visual 2 (KEY VIEW), precision by product
-// category; and a recommendation backed by the numbers.
+// category, drawn with the React layer (shared/reactkeyview.jsx, chosen in Step 5b); and a
+// recommendation backed by the numbers.
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
 import { useGiven } from "@malloyyo/dashboard";
 import { PageShell, Card, ErrorNote, Chart, useRows, frame, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
-import { keyViewRows, keyViewSpec, A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
+import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
+import { ReactKeyView } from "./shared/reactkeyview.jsx";   // the key view uses the React layer (Step 5b)
 
 const RULE_A_MAX = 55;           // Model A's highest score (the best product relief rate in 2023-2024)
 const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
@@ -176,7 +178,6 @@ export default function Dashboard({ givens }) {
 
   // Visual 2 (KEY VIEW)
   const order = key.rows.map((r) => r.product_group);
-  const keyRows = keyViewRows(key.rows);
   const nonCR = key.rows.filter((r) => r.product_group !== "Credit Reporting");
   const keyTitle = nonCR.length && nonCR.every((r) => !r.model_a_flagged && r.model_b_flagged)
     ? "Outside Credit Reporting, Only Model B Ever Says Yes, and It Is Right Well Above the Average"
@@ -256,7 +257,7 @@ export default function Dashboard({ givens }) {
           sub={`Precision at a cutoff of ${cut}, by product category, sorted by Model B. The dark tick is each category's average relief rate: a bar past the tick beats guessing. The Product category menu highlights categories here instead of hiding the others.`}
           note="Credit Reporting is about 90% of the evaluated complaints, so it drives the totals above. Hover a bar for the gap vs. the average and n.">
           <ErrorNote error={key.error} />
-          {order.length > 0 && <Chart spec={keyViewSpec(order, { width: 640 })} rows={keyRows} />}
+          {order.length > 0 && <ReactKeyView rows={key.rows} />}
         </Card>
       </div>
 

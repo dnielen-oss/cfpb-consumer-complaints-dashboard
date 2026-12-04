@@ -29,6 +29,9 @@ DuckDB-WASM start inside their browser and run every query there.
 | **Products & Issues** | What people complain about, from product down to sub-issue, and which issues end in relief |
 | **Geography** | Complaints per 100,000 residents, relief rate by state, and the top company per state once the three credit bureaus are set aside |
 | **Response & Resolution** | How fast complaints reach the company, how they were closed each year, filing channel vs. relief, and Older Americans / servicemembers vs. everyone else |
+| **Should I File?** (dashboard 2, for consumers) | For your product, issue and company (and optionally your age or military service): how often complaints like yours got relief, how often money back, how often the company answered on time, and a short label from Model B. The label uses a cutoff of 50 for credit reporting and 30 for every other product, the rule chosen on Model Evaluation |
+| **Model Evaluation** (dashboard 1, for a manager) | Which model (Model A, a rule that looks only at the product, or Model B, which also uses the issue, company and filing channel) and which cutoff should power a public "Should I file?" tool: precision, recall, lift and share told yes for both models, precision and recall at every cutoff, precision by product category (the key view, drawn with the React layer), and a recommendation |
+| **Key View: Vega-Lite / React / Plotly** | The Model Evaluation key view built three ways with the same query and menus. The main dashboard uses the React version. These pages are not in the tab bar: open them from the start page or the links at the top of each one |
 
 ## How the Browser Gets the Data (Option A or B)
 
@@ -89,6 +92,16 @@ place in it is saved in the URL. Menu choices also carry over when you switch pa
 | `scripts/serve.mjs` | Serves `docs/` at http://localhost:4181 like GitHub Pages would |
 | `scripts/screenshots.mjs` | Takes the screenshots in `screenshots/` |
 | `original/semantic_model.malloynb` | My original notebook from the semantic-model assignment |
+| `model_before.malloy` | My model at the start of this week's assignment, kept unchanged to compare with `complaints.malloy` |
+| `scripts/add_scores.mjs` | Adds the two model scores (`score_a`, `score_b`) to the Parquet file |
+| `dashboards/advice.malloy`, `advice.jsx` | Should I File? |
+| `dashboards/evaluation.malloy`, `evaluation.jsx` | Model Evaluation; its key view uses the React layer |
+| `dashboards/eval_common.malloy` | The key view's query (`precision_by_category`), shared by Model Evaluation and the three layer pages |
+| `dashboards/eval_vega.*`, `eval_react.*`, `eval_plotly.*` | The key view in Vega-Lite, React and Plotly (same query, same menus) |
+| `dashboards/shared/reactkeyview.jsx` | The React key view, used by Model Evaluation and `eval_react` |
+| `dashboards/shared/keyview.jsx` | The Vega-Lite key view and the frame of the three layer pages |
+| `package.json` | Plotly (`plotly.js-dist-min`) for `eval_plotly`; run `npm install` before building (`node_modules/` is not in Git) |
+| `notes/` | The before/after AI test, the cutoff numbers, the three-layer comparison and screenshots |
 
 ## Metric Definitions
 
