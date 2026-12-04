@@ -1,8 +1,9 @@
 // Page 6: Should I File? (for consumers). Queries: advice.malloy. Shared pieces: shared/ui.jsx.
 // Deliberately short: one big answer, three numbers, one tip when it holds, one line about how
 // reliable the advice is. No model words here; the evaluation is on the Model Check page.
-// The label comes from Model B at the default cutoff (50): "file" when most complaints like
-// yours score 50 or higher (advice_file_share >= 50%).
+// The label comes from Model B only, with the fixed consumer rule chosen on the Model Evaluation
+// page (consumer_cutoff in complaints.malloy: 50 for Credit Reporting, 30 for every other product):
+// "Better odds" when most complaints like yours score at or above it (advice_file_share >= 50%).
 import React from "react";
 import { PageShell, ErrorNote, useRows, useGoTo, usePicked, C, fmtInt } from "./shared/ui.jsx";
 
@@ -113,8 +114,8 @@ export default function Dashboard({ givens }) {
       {enough && <Tip rows={chan.rows} />}
 
       <p className="sf-rel">
-        How reliable is this? Right {pct(r.advice_file_precision)} of the time (guessing: {pct(r.eval_relief_rate)}).{" "}
-        <button onClick={() => goTo("evaluation")}>See Model Check</button>
+        Our advice was right {pct(r.advice_file_precision)} of the time (guessing: {pct(r.eval_relief_rate)}).{" "}
+        <button onClick={() => goTo("evaluation")}>How we chose this advice</button>
       </p>
     </PageShell>
   );

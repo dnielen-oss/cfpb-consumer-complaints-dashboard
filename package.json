@@ -1,0 +1,8 @@
+{
+  "name": "cfpb-dashboard",
+  "private": true,
+  "description": "CFPB complaints dashboard (malloyyo). Plotly is used by dashboards/eval_plotly.jsx.",
+  "dependencies": {
+    "plotly.js-dist-min": "^4.3.1"
+  }
+}

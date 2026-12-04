@@ -1,2 +1,4 @@
 # The hand-in zip is a copy of everything else.
 *.zip
+# npm packages (Plotly for dashboards/eval_plotly.jsx); reinstall with: npm install
+node_modules/

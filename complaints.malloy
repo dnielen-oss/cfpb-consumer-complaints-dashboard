@@ -185,8 +185,11 @@ source: complaints is complaints_table include {
     #" True when Model B says "worth filing": its score (product + issue, company and filing channel, learned from 2023-2024) is in the cutoff range ($CUTOFF, default 50 or higher)
     is_flagged_b is score_b ~ $CUTOFF
 
-    #" True when Model B's score is 50 or higher: the advice the "Should you file?" section gives. It uses the default cutoff (50), fixed, so the advice does not move with the cutoff slider.
-    is_advised_to_file is score_b >= 50
+    #" The fixed cutoff the consumer page ("Should I File?") uses for Model B: 50 for Credit Reporting, 30 for every other product category. Chosen on the Model Evaluation page (see notes/cutoff_numbers.md): outside credit reporting a cutoff of 30 roughly doubles recall while precision stays 2.2-2.5x the average relief rate; inside credit reporting 30 would bring lift down to about 1.07x. Fixed, so the consumer advice does not move with the cutoff slider.
+    consumer_cutoff is product_group ? pick 50 when 'Credit Reporting' else 30
+
+    #" True when Model B advises a consumer to file: its score is at or above consumer_cutoff (50 for Credit Reporting, 30 for every other product category). Empty before 2025, when there are no scores.
+    is_advised_to_file is score_b >= consumer_cutoff
 
     #" Model B's advice in words: 'Worth filing' when its score is in the cutoff range, otherwise 'Probably not'. Empty before 2025, when there are no scores.
     # label="Model B says"
@@ -306,24 +309,24 @@ source: complaints is complaints_table include {
     # label="Model B false hope" percent
     model_b_false_hope_rate is 1 - model_b_precision
 
-    // --- The advice a consumer sees (Model B at the default cutoff of 50, evaluation period) ---
-    #" Evaluated complaints Model B advises to file at the default cutoff (score 50 or higher)
+    // --- The advice a consumer sees (Model B with consumer_cutoff: 50 Credit Reporting, 30 others) ---
+    #" Evaluated complaints Model B advises to file under the consumer rule (score at or above consumer_cutoff: 50 for Credit Reporting, 30 for other products)
     # label="Advised to file" number="#,##0"
     advice_file_count is count() { where: is_evaluated and is_advised_to_file }
 
-    #" Evaluated complaints Model B advises NOT to file at the default cutoff (score below 50)
+    #" Evaluated complaints Model B advises NOT to file under the consumer rule (score below consumer_cutoff)
     # label="Advised not to file" number="#,##0"
     advice_skip_count is count() { where: is_evaluated and not is_advised_to_file }
 
-    #" Share of evaluated complaints Model B advises to file at the default cutoff: advised to file / evaluated complaints
+    #" Share of evaluated complaints Model B advises to file under the consumer rule: advised to file / evaluated complaints
     # label="Share advised to file" percent
     advice_file_share is advice_file_count / eval_count
 
-    #" How often the "worth filing" advice was right: evaluated complaints advised to file (default cutoff 50) that got relief / all evaluated complaints advised to file. Model B's precision at the default cutoff.
+    #" How often the "worth filing" advice was right: evaluated complaints advised to file under the consumer rule (consumer_cutoff) that got relief / all evaluated complaints advised to file. Model B's precision under that rule.
     # label="Right when it says file" percent
     advice_file_precision is count() { where: is_evaluated and is_advised_to_file and is_relief } / advice_file_count
 
-    #" How often complaints advised NOT to file still got relief: evaluated complaints with a score below 50 that got relief / all evaluated complaints with a score below 50
+    #" How often complaints advised NOT to file still got relief: evaluated complaints scoring below consumer_cutoff that got relief / all evaluated complaints scoring below consumer_cutoff
     # label="Got relief anyway" percent
     advice_skip_relief_rate is count() { where: is_evaluated and not is_advised_to_file and is_relief } / advice_skip_count
 

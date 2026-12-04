@@ -1,0 +1,45 @@
+##! experimental.givens
+##! experimental.access_modifiers
+// Shared by the Model Evaluation page and the three key-view pages (eval_vega, eval_react,
+// eval_plotly). No # artifact tag, so malloyyo treats it as an include, not a page.
+import "../complaints.malloy"            // bare import: the source and all the menu givens
+
+#" Evaluated complaints (finished, received January 2025 to October 2026) narrowed by the About you menu. Every product category stays: the Product category menu only highlights (picked), so the categories can be compared. Holds the KEY VIEW, precision by product category.
+source: eval_categories is complaints extend {
+  where: is_evaluated, matches_about_you
+
+  measure:
+    #" Model B's precision at a fixed cutoff of 50: evaluated complaints scoring 50 or higher that got relief / all evaluated complaints scoring 50 or higher (for the recommendation, independent of the slider)
+    b50_precision is count() { where: score_b >= 50 and is_relief } / count() { where: score_b >= 50 }
+    #" Model B's recall at a fixed cutoff of 50: evaluated complaints scoring 50 or higher that got relief / all evaluated complaints that got relief
+    b50_recall is count() { where: score_b >= 50 and is_relief } / count() { where: is_relief }
+    #" Model B's precision at a fixed cutoff of 30: evaluated complaints scoring 30 or higher that got relief / all evaluated complaints scoring 30 or higher
+    b30_precision is count() { where: score_b >= 30 and is_relief } / count() { where: score_b >= 30 }
+    #" Model B's recall at a fixed cutoff of 30: evaluated complaints scoring 30 or higher that got relief / all evaluated complaints that got relief
+    b30_recall is count() { where: score_b >= 30 and is_relief } / count() { where: is_relief }
+
+  view:
+    #" KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+    precision_by_category is {
+      group_by:
+        product_group
+        picked is product_group ~ $PRODUCT_GROUPS
+      aggregate:
+        eval_count, relief_count, eval_relief_rate
+        model_a_flagged, model_b_flagged
+        model_a_precision, model_b_precision
+        # percent
+        a_vs_average is model_a_precision - eval_relief_rate
+        # percent
+        b_vs_average is model_b_precision - eval_relief_rate
+        # percent
+        b_vs_a is model_b_precision - model_a_precision
+        # percent
+        a_share_told is model_a_flagged / eval_count
+        # percent
+        b_share_told is model_b_flagged / eval_count
+        # percent
+        share_of_complaints is eval_count / all(eval_count)
+      order_by: model_b_precision desc
+    }
+}

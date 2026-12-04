@@ -1,0 +1,2 @@
+globalThis.process||={env:{},platform:'browser',versions:{},argv:[],cwd:()=>'/'};
+import{d,e as n,f as c,g as f}from"./chunk-AHAMAKKQ.js";import{G as w,H as l,b as e,c as h,e as i,g as p,w as s,y as m}from"./chunk-DBFFUFZQ.js";var k=e(h());var o=e(i());function t({givens:g}){let r=s("key_view",g),[u]=p("tip","readout"),a=r.rows.map(y=>y.product_group);return(0,o.jsxs)(c,{current:"eval_vega",layer:"Vega-Lite",title:f(r.rows),loading:r.loading,children:[(0,o.jsx)(m,{error:r.error}),a.length>0&&(0,o.jsx)(w,{spec:n(a,{width:640,tooltip:u}),rows:d(r.rows)})]})}l(t);

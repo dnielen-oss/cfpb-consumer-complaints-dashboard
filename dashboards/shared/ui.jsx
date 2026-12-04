@@ -121,7 +121,7 @@ export const PAGES = [
   { slug: "geography", label: "Geography" },
   { slug: "response", label: "Response & Resolution" },
   { slug: "advice", label: "Should I File?" },
-  { slug: "evaluation", label: "Model Check" },
+  { slug: "evaluation", label: "Model Evaluation" },
 ];
 const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF", "PRODUCT", "ISSUE", "ABOUT_YOU"];
 

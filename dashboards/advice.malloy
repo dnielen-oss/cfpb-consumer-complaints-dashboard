@@ -4,8 +4,9 @@ import "../complaints.malloy"            // bare import: the menu givens must be
 
 // Page 6: Should I file? (the consumer's page). Layout: advice.jsx.
 // For the consumer's product, issue and company: how complaints like theirs turned out
-// (January 2025 - October 2026), and a short label from Model B at the default cutoff of 50.
-// The model's evaluation is on the next page, Model Check (evaluation.malloy).
+// (January 2025 - October 2026), and a short label from Model B with the consumer rule
+// (consumer_cutoff: 50 for Credit Reporting, 30 for other products), chosen on the Model
+// Evaluation page (evaluation.malloy).
 
 #" Complaints received January 2025 to October 2026, narrowed by the Product, Issue and Company menus: complaints like the consumer's
 source: like_yours is complaints extend {
@@ -30,7 +31,7 @@ query: odds is like_yours_about -> {
     eval_count
 }
 
-#" The share of complaints like yours that Model B (default cutoff 50) advises to file; ignores the About you menu (the models do not use tags)
+#" The share of complaints like yours that Model B advises to file under the consumer rule (consumer_cutoff: 50 Credit Reporting, 30 other products); ignores the About you menu (the models do not use tags)
 query: advice_label is like_yours -> {
   aggregate: advice_file_share, eval_count
 }
@@ -41,7 +42,7 @@ query: by_channel is like_yours_about -> {
   aggregate: finished_count, pct_relief
 }
 
-#" How reliable the advice is overall: how often Model B's "worth filing" (default cutoff 50) was right, vs. the average relief rate (what guessing would get), January 2025 - October 2026
+#" How reliable the advice is overall: how often Model B's "worth filing" under the consumer rule (consumer_cutoff) was right, vs. the average relief rate (what guessing would get), January 2025 - October 2026
 query: reliability is complaints -> {
   aggregate: advice_file_precision, eval_relief_rate, advice_file_count
 }

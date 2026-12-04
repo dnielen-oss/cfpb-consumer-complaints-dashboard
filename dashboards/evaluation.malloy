@@ -1,40 +1,42 @@
 ##! experimental.givens
 ##! experimental.access_modifiers
 import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+import "eval_common.malloy"              // eval_categories and the KEY VIEW (precision_by_category)
 
-// Page 7: Model Check, Rule A vs. Model B. Layout: evaluation.jsx.
-// How we know the advice on "Should I File?" (advice.malloy) is any good. Every query uses the
-// evaluation period only: finished complaints received January 2025 - October 2026 (the models
-// learned from 2023-2024). Menus: Product category and the cutoff slider.
+// Dashboard 1: Model Evaluation, for a manager at a consumer-advice organization choosing which
+// model (and cutoff) should power a public "Should I file?" tool. Layout: evaluation.jsx.
+// Every query uses the evaluation period only: finished complaints received January 2025 -
+// October 2026 (the models learned from 2023-2024). Menus: Product category, About you, cutoff.
 
-#" Evaluated complaints (finished, received Jan 2025 - Oct 2026) narrowed by the Product category menu, with each model's score as a whole number 0-100
+#" Evaluated complaints (finished, received Jan 2025 - Oct 2026) narrowed by the Product category and About you menus, with each model's score as a whole number 0-100
 source: evaluated is complaints extend {
   where:
     is_evaluated,
-    product_group ~ $PRODUCT_GROUPS
+    product_group ~ $PRODUCT_GROUPS,
+    matches_about_you
   dimension:
-    #" Rule A's score (the 2023-2024 relief rate of the complaint's product), 0-100
+    #" Model A's score (the 2023-2024 relief rate of the complaint's product), 0-100
     rule_a_score is score_a
     #" Model B's score (product + issue, company and filing channel, learned from 2023-2024), 0-100
     model_b_score is score_b
 }
 
-#" All evaluated complaints, without the Product category menu, so every category stays on the chart and the picked ones are highlighted
-source: evaluated_all_products is complaints extend {
-  where: is_evaluated
-}
-
-#" Rule A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them
-# artifact { title="Model Check" }
+#" Model A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them
+# artifact { title="Model Evaluation" }
 query: evaluation is evaluated -> model_scorecard + {
   aggregate:
     model_a_flagged, model_b_flagged
     relief_count
 }
 
-#" Where each model wins or struggles: the scorecard per product category (ignores the Product category menu)
-query: by_product is evaluated_all_products -> model_by_product_group + {
-  aggregate: model_a_flagged, model_b_flagged, relief_count
+#" KEY VIEW: precision by product category, Model A vs. Model B (the same query as eval_vega, eval_react and eval_plotly)
+query: key_view is eval_categories -> precision_by_category
+
+#" Model B at fixed cutoffs of 50 and 30 per product category, for the recommendation (ignores the slider and the Product category menu)
+query: cutoff_check is eval_categories -> {
+  group_by: product_group
+  aggregate: eval_count, eval_relief_rate, b50_precision, b50_recall, b30_precision, b30_recall
+  order_by: eval_count desc
 }
 
 #" How many evaluated complaints got each Model B score, and how many of them got relief; the page adds these up to draw precision and recall at every cutoff
@@ -44,7 +46,7 @@ query: model_b_scores is evaluated -> {
   order_by: model_b_score
 }
 
-#" The same for Rule A's score
+#" The same for Model A's score
 query: rule_a_scores is evaluated -> {
   group_by: rule_a_score
   aggregate: eval_count, relief_count

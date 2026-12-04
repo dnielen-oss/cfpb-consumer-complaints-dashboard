@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Key View: Vega-Lite · CFPB Consumer Complaints</title>
+<link rel="stylesheet" href="./assets/site.css">
+
+</head>
+<body>
+<nav class="dash-nav"><a class="brand" href="./" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.2 12 3.5l9 6.7"/><path d="M5.2 8.9V20h13.6V8.9"/><path d="M9.6 20v-6.2h4.8V20"/></svg></a><div class="dash-pick" data-open="0"><button type="button" aria-haspopup="menu" aria-expanded="false" title="All datasets and dashboards"><span class="lbl">Key View: Vega-Lite</span><svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="panel" role="menu"><div class="list"><div class="grp" data-open="1"><div class="kids"><a class="leaf" href="./overview.html" title="Complaint volume, late responses, relief and public responses at a glance, by month and product category." data-find="  overview overview">Overview</a><a class="leaf" href="./companies.html" title="Which companies draw the most complaints, how often they give relief, and who answers late." data-find="  companies companies">Companies</a><a class="leaf" href="./products.html" title="Drill from product to sub-product, issue and sub-issue, and compare relief rates by issue." data-find="  products products &amp; issues">Products &amp; Issues</a><a class="leaf" href="./geography.html" title="Complaints per 100,000 residents, relief rates, and the most-complained-about company in each state." data-find="  geography geography">Geography</a><a class="leaf" href="./response.html" title="How fast complaints reach companies, how they are closed, and who gets relief." data-find="  response response &amp; resolution">Response &amp; Resolution</a><a class="leaf" href="./advice.html" title="How complaints like yours turned out: relief rate, money back, on-time responses and how many finished complaints (with the About you menu)" data-find="  advice should i file?">Should I File?</a><a class="leaf" href="./evaluation.html" title="Rule A vs. Model B side by side on the evaluation period: n, base relief rate, and each model's precision, recall, F1, lift, false hope and share flagged
+Model A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them" data-find="  evaluation model evaluation">Model Evaluation</a><a class="leaf" href="./eval_plotly.html" title="KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+Key view drawn with Plotly: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_plotly key view: plotly">Key View: Plotly</a><a class="leaf" href="./eval_react.html" title="KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+Key view drawn with React: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_react key view: react">Key View: React</a><a class="leaf on" href="./eval_vega.html" title="KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+Key view drawn with Vega-Lite: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_vega key view: vega-lite">Key View: Vega-Lite</a></div></div></div></div></div></nav>
+<script>
+(function(){
+  var p=document.querySelector('.dash-pick'); if(!p) return;
+  var btn=p.querySelector(':scope>button'), inp=p.querySelector('.filter input');
+  var grps=[].slice.call(p.querySelectorAll('.grp'));
+  var none=p.querySelector('.empty');
+  // How the page rendered: which branch holds the dashboard you are on. A
+  // cleared search restores this rather than whatever the search expanded.
+  var init=grps.map(function(g){return g.dataset.open==='1';});
+  function setOpen(g,on){
+    g.dataset.open=on?'1':'0';
+    var b=g.querySelector('.branch'); if(b) b.setAttribute('aria-expanded',on?'true':'false');
+  }
+  function openState(on){
+    p.dataset.open=on?'1':'0';
+    btn.setAttribute('aria-expanded',on?'true':'false');
+    if(!on&&inp){inp.value='';apply('');}
+    if(on&&inp){inp.focus();}
+  }
+  function apply(q){
+    q=q.trim().toLowerCase();
+    var hits=0;
+    grps.forEach(function(g,i){
+      var ds=g.dataset.ds||'', dsHit=!!q&&ds.indexOf(q)>=0;
+      var any=false;
+      [].slice.call(g.querySelectorAll('.leaf')).forEach(function(a){
+        var hit=!q||dsHit||(a.dataset.find||'').indexOf(q)>=0;
+        a.style.display=hit?'':'none'; if(hit){any=true;hits++;}
+      });
+      g.style.display=any?'':'none';
+      // While searching, everything that survived is open; with the box empty,
+      // back to how the page rendered.
+      setOpen(g,q?any:init[i]);
+    });
+    if(none) none.hidden=!q||hits>0;
+  }
+  btn.addEventListener('click',function(e){e.stopPropagation();openState(p.dataset.open!=='1');});
+  grps.forEach(function(g){
+    var b=g.querySelector('.branch'); if(!b) return;
+    b.addEventListener('click',function(e){
+      e.stopPropagation();
+      setOpen(g,g.dataset.open!=='1');
+    });
+  });
+  if(inp){inp.addEventListener('input',function(){apply(inp.value);});
+          inp.addEventListener('click',function(e){e.stopPropagation();});}
+  // Chrome inside the panel is not a dismissal — padding and the filter row's
+  // margin used to bubble to the document handler and close the menu.
+  var panel=p.querySelector('.panel');
+  if(panel) panel.addEventListener('click',function(e){e.stopPropagation();});
+  document.addEventListener('click',function(){ if(p.dataset.open==='1') openState(false); });
+  document.addEventListener('keydown',function(e){ if(e.key==='Escape') openState(false); });
+})();
+</script>
+<div id="root"></div>
+<script>
+window.__DASHBOARD__ = {"name":"eval_vega","query":"key_view","title":"Key View: Vega-Lite","description":"KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).\nKey view drawn with Vega-Lite: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy","entryFile":"dashboards\\eval_vega.malloy"};
+// Given SPECS (label/type/default/suggest) are introspected from the model's
+// given: declarations at BUILD time — the runtime reads them from here to draw
+// controls and seed initial values. Without them there are no controls and
+// every given starts empty.
+window.__GIVENS__ = [{"name":"PRODUCT_GROUPS","type":"filter\u003cstring\u003e","filterType":"string","default":"","tags":{"label":"Product category","control":"multiselect"},"suggest":{"dimension":"product_group","query":"product_group_suggest"}},{"name":"ABOUT_YOU","type":"filter\u003cstring\u003e","filterType":"string","default":"","tags":{"label":"About you"},"suggest":{"dimension":"about_you","query":"about_you_suggest"}},{"name":"CUTOFF","type":"filter\u003cnumber\u003e","filterType":"number","default":"[50 to 100]","tags":{"label":"Decision threshold (cutoff)","range_min":0,"range_max":100}}];
+// __INITIAL_GIVENS__ is NOT set here on purpose: the entry bundle sets it from
+// location.search using shared/givens-url, the same encoder the dev server uses.
+// An inline copy is what drifted last time (it stripped the dollar-sign prefix
+// the runtime keys off, so every shareable link fell back to defaults).
+</script>
+<script src="./assets/model-files.js"></script>
+<script type="module" src="./assets/eval_vega.js"></script>
+</body>
+</html>
