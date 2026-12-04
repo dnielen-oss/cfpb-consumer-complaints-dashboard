@@ -118,7 +118,7 @@ export const PAGES = [
   { slug: "response", label: "Response & Resolution" },
   { slug: "evaluation", label: "Is It Worth Filing?" },
 ];
-const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF"];
+const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF", "PRODUCT", "ISSUE"];
 
 // Page tabs. Switching pages asks the host page to navigate (the same message malloyyo's own
 // drill links use) and hands it every menu value, so the selections carry over in the URL.

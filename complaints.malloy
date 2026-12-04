@@ -34,8 +34,13 @@ given:
   DRILL_SUBPRODUCT :: filter<string> is f''
   # label="Drill: issue"
   DRILL_ISSUE :: filter<string> is f''
+  // "Is it worth filing?" page: the consumer's own situation (the CFPB's product and issue names).
+  # label="Product" control=select suggest { query=product_suggest dimension=product }
+  PRODUCT :: filter<string> is f''
+  # label="Issue" control=select suggest { query=issue_suggest dimension=issue }
+  ISSUE :: filter<string> is f''
   // Model evaluation: the scores that count as "worth filing" (the lower end is the cutoff).
-  # label="Worth-filing cutoff (score)" range_min=0 range_max=100
+  # label="How picky the advice is (cutoff)" range_min=0 range_max=100
   CUTOFF :: filter<number> is f'[50 to 100]'
 
 #" The raw complaint file, one row per complaint, exactly as stored (CFPB column names plus score_a and score_b). Not exported: use the complaints source, which hides the raw columns behind defined fields.
@@ -163,6 +168,9 @@ source: complaints is complaints_table include {
     #" True when Model B says "worth filing": its score (product + issue, company and filing channel, learned from 2023-2024) is in the cutoff range ($CUTOFF, default 50 or higher)
     is_flagged_b is score_b ~ $CUTOFF
 
+    #" True when Model B's score is 50 or higher: the advice the "Should you file?" section gives. It uses the default cutoff (50), fixed, so the advice does not move with the cutoff slider.
+    is_advised_to_file is score_b >= 50
+
     #" Model B's advice in words: 'Worth filing' when its score is in the cutoff range, otherwise 'Probably not'. Empty before 2025, when there are no scores.
     # label="Model B says"
     model_b_advice is
@@ -280,6 +288,27 @@ source: complaints is complaints_table include {
     #" False hope from Model B: evaluated complaints Model B flagged as worth filing that did NOT get relief / all it flagged (= 1 - precision)
     # label="Model B false hope" percent
     model_b_false_hope_rate is 1 - model_b_precision
+
+    // --- The advice a consumer sees (Model B at the default cutoff of 50, evaluation period) ---
+    #" Evaluated complaints Model B advises to file at the default cutoff (score 50 or higher)
+    # label="Advised to file" number="#,##0"
+    advice_file_count is count() { where: is_evaluated and is_advised_to_file }
+
+    #" Evaluated complaints Model B advises NOT to file at the default cutoff (score below 50)
+    # label="Advised not to file" number="#,##0"
+    advice_skip_count is count() { where: is_evaluated and not is_advised_to_file }
+
+    #" Share of evaluated complaints Model B advises to file at the default cutoff: advised to file / evaluated complaints
+    # label="Share advised to file" percent
+    advice_file_share is advice_file_count / eval_count
+
+    #" How often the "worth filing" advice was right: evaluated complaints advised to file (default cutoff 50) that got relief / all evaluated complaints advised to file. Model B's precision at the default cutoff.
+    # label="Right when it says file" percent
+    advice_file_precision is count() { where: is_evaluated and is_advised_to_file and is_relief } / advice_file_count
+
+    #" How often complaints advised NOT to file still got relief: evaluated complaints with a score below 50 that got relief / all evaluated complaints with a score below 50
+    # label="Got relief anyway" percent
+    advice_skip_relief_rate is count() { where: is_evaluated and not is_advised_to_file and is_relief } / advice_skip_count
 
     #" Share of evaluated complaints Rule A flags as worth filing
     # label="Rule A: share flagged" percent
@@ -417,9 +446,35 @@ query: company_suggest is complaints -> {
   where:
     state ~ $STATE,
     product_group ~ $PRODUCT_GROUPS,
-    received_year ~ $YEAR_RANGE
+    received_year ~ $YEAR_RANGE,
+    product ~ $PRODUCT,
+    issue ~ $ISSUE
   group_by: company
   aggregate: complaint_count
   order_by: complaint_count desc
   limit: 500
+}
+
+#" Product menu options (Is it worth filing? page): the CFPB products with complaints since January 2025, narrowed by the Issue and Company menus
+query: product_suggest is complaints -> {
+  where:
+    date_received >= @2025-01-01,
+    product is not null,
+    issue ~ $ISSUE,
+    company ~ $COMPANY
+  group_by: product
+  aggregate: complaint_count
+  order_by: complaint_count desc
+}
+
+#" Issue menu options (Is it worth filing? page): the CFPB issues with complaints since January 2025, narrowed by the Product and Company menus
+query: issue_suggest is complaints -> {
+  where:
+    date_received >= @2025-01-01,
+    issue is not null,
+    product ~ $PRODUCT,
+    company ~ $COMPANY
+  group_by: issue
+  aggregate: complaint_count
+  order_by: complaint_count desc
 }
