@@ -15,6 +15,7 @@ import { ReactKeyView } from "./shared/reactkeyview.jsx";   // the key view uses
 
 const RULE_A_MAX = 55;           // Model A's highest score (the best product relief rate in 2023-2024)
 const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
+const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
 const times = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2) + "×");
 
 // The cutoff menu holds a filter expression such as "[50 to 100]". The lower end is the cutoff.
@@ -25,7 +26,7 @@ function useCutoff() {
 }
 
 // ── KPI card: Model B big, Model A beside it, the gap, the benchmark and n ──
-function ModelKpi({ label, question, b, a, fmt, gap, aEmpty, bEmpty, benchmark, n, loading }) {
+function ModelKpi({ label, question, b, a, fmt, gap, aEmpty, bEmpty, benchmark, n, extra, loading }) {
   return (
     <section className={"cf-card cf-kpi" + (loading ? " cf-loading" : "")}>
       <div className="label">{label}</div>
@@ -41,6 +42,7 @@ function ModelKpi({ label, question, b, a, fmt, gap, aEmpty, bEmpty, benchmark, 
       </div>
       <div className="delta">{benchmark}</div>
       <div className="delta cf-n">{n}</div>
+      {extra && <div className="delta cf-extra">{extra}</div>}
     </section>
   );
 }
@@ -56,6 +58,9 @@ const PAGE_CSS = `
 .cf-gap { margin-left: 8px; font-size: 12px; font-weight: 600; color: ${C.text}; background: #F1F3F6; border-radius: 4px; padding: 1px 6px; }
 .cf-empty { font-size: 16px; font-weight: 650; line-height: 1.3; }
 .cf-n { margin-top: 4px; }
+.cf-extra { margin-top: 8px; font-style: italic; }
+.cf-reco ul { margin: 6px 0 0; padding-left: 20px; }
+.cf-reco li { margin: 4px 0; }
 .cf-takeaway { background: #fff; border: 1px solid ${C.border}; border-left: 4px solid ${B_COLOR}; border-radius: 10px;
   padding: 14px 18px; font-size: 17px; line-height: 1.45; color: ${C.text}; }
 .cf-takeaway .small { display: block; font-size: 13px; color: ${C.sub}; margin-top: 4px; }
@@ -119,26 +124,28 @@ function curveSpec(measure, title, cut, width) {
   };
 }
 
-// ── The recommendation, from the numbers ─────────────────────────────
+// ── The recommendation: three bullets, every number from Malloy ──────
+// k = the evaluation query at the chosen cutoff; checkRows = cutoff_check (Model B at fixed cutoffs
+// of 50 and 30 per product category: b50_/b30_ precision, recall and lift).
 function recommendation(k, aEmpty, bEmpty, cut, checkRows) {
   if (bEmpty) return null;
+  const items = [];
   const bBetter = aEmpty || k.model_b_precision > k.model_a_precision;
-  const first = bBetter
-    ? <>Use <b>Model B</b>. At a cutoff of {cut} it is right {fmtPct(k.model_b_precision)} of the time when it says yes, {aEmpty
-        ? <>while Model A never says yes</> : <>vs. {fmtPct(k.model_a_precision)} for Model A</>} ({times(k.model_b_lift)} {aEmpty ? "" : `vs. ${times(k.model_a_lift)} `}better than guessing).</>
-    : <>At a cutoff of {cut} Model A is right as often as Model B ({fmtPct(k.model_a_precision)} vs. {fmtPct(k.model_b_precision)}), so Model B's extra inputs do not pay off here.</>;
-  // Outside credit reporting: does 30 instead of 50 catch clearly more relief cases while staying well above the average?
-  const gains = checkRows.filter((r) => r.product_group !== "Credit Reporting" && r.eval_count >= 1000 &&
-    r.b30_recall - r.b50_recall >= 0.10 && r.b30_precision / r.eval_relief_rate >= 1.5);
+  items.push(bBetter
+    ? <><b>Use Model B.</b> At a cutoff of {cut} it is right {fmtPct(k.model_b_precision)} of the time when it says yes{aEmpty
+        ? <> (Model A never says yes)</> : <> vs. {fmtPct(k.model_a_precision)} for Model A</>}, and {times(k.model_b_lift)} better than guessing{aEmpty ? "" : <> vs. {times(k.model_a_lift)}</>}.</>
+    : <><b>Model B does not beat Model A here:</b> {fmtPct(k.model_b_precision)} vs. {fmtPct(k.model_a_precision)} right at a cutoff of {cut}.</>);
   const cr = checkRows.find((r) => r.product_group === "Credit Reporting");
-  let second = null;
+  if (cr) items.push(<><b>Keep cutoff 50 for Credit Reporting.</b> There Model B is {times(cr.b50_lift)} better than guessing at 50, but only {times(cr.b30_lift)} at 30
+    ({fmtPct(cr.b30_precision)} right vs. a {fmtPct(cr.eval_relief_rate)} average), so a lower cutoff would add mostly false hope.</>);
+  const gains = checkRows.filter((r) => r.product_group !== "Credit Reporting" && r.eval_count >= 1000 && r.b30_recall - r.b50_recall >= 0.10 && r.b30_lift >= 1.5);
   if (gains.length) {
-    const lifts = gains.map((r) => r.b30_precision / r.eval_relief_rate);
-    second = <> Keep 50 for Credit Reporting{cr ? ` (at 30 it would be only ${times(cr.b30_precision / cr.eval_relief_rate)} better than guessing)` : ""}, but use <b>30 for other products</b>: in {gains.map((r) => r.product_group).join(" and ")} it then
-      identifies {gains.map((r) => `${fmtPct(r.b30_recall)} instead of ${fmtPct(r.b50_recall)}`).join(" and ")} of relief cases while staying
-      {" "}{times(Math.min(...lifts))}{lifts.length > 1 ? `–${times(Math.max(...lifts))}` : ""} better than guessing. The Should I File? page uses this rule.</>;
+    const lifts = gains.map((r) => r.b30_lift);
+    items.push(<><b>Use cutoff 30 for other products.</b> In {gains.map((r) => r.product_group).join(" and ")} it then identifies{" "}
+      {gains.map((r) => `${fmtPct(r.b30_recall)} instead of ${fmtPct(r.b50_recall)}`).join(" and ")} of relief cases, while staying{" "}
+      {times(Math.min(...lifts))}{lifts.length > 1 ? `–${times(Math.max(...lifts))}` : ""} better than guessing. Should I File? uses this rule.</>);
   }
-  return <>{first}{second}</>;
+  return <ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 }
 
 export default function Dashboard({ givens }) {
@@ -199,15 +206,13 @@ export default function Dashboard({ givens }) {
 
   return (
     <PageShell current="evaluation" title="Model Evaluation"
-      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ ABOUT_YOU: "Everyone" }}
-      intro={<>Two models tell a consumer whether a CFPB complaint is likely to end in relief. <b>Model A</b> is a simple rule that looks only at the product.
-        <b> Model B</b> also uses the issue, the company and whether the complaint is filed online. Each gives a complaint a score from 0 to 100 (a ranking, not a
-        probability); complaints at or above the cutoff are told yes, “worth filing”.</>}>
+      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ PRODUCT_GROUPS: "All product categories", ABOUT_YOU: "Optional" }}
+      intro={<><b>Model A</b> is a simple rule that uses only the product; <b>Model B</b> also uses the issue, the company and how the complaint was filed.</>}>
       <style>{PAGE_CSS}</style>
 
       <div>
         <p className="cf-decision">The decision</p>
-        <p>Which model, and which cutoff, should power our public “Should I file?” tool?</p>
+        <p>Which model, and at what cutoff, should our organization use to identify complaints that are likely to receive relief?</p>
       </div>
       <div className="cf-takeaway" aria-live="polite">{takeaway}</div>
 
@@ -217,33 +222,34 @@ export default function Dashboard({ givens }) {
         <span><span className="line" /><span className="tick" />Average relief rate: how often guessing yes would be right</span>
       </div>
 
+      {/* a. Which is more precise, which catches more, which is better overall */}
       <ErrorNote error={card.error} />
       {!none && <div className="cf-kpis">
         <ModelKpi label="Right when it says yes (precision)" question="When it says yes, how often did relief come?" loading={card.loading}
           b={k.model_b_precision} a={k.model_a_precision} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={`${pts(k.model_b_precision - k.model_a_precision)} for B`}
           benchmark={`Benchmark: ${fmtPct(k.eval_relief_rate)} average relief rate`}
-          n={`n = ${fmtInt(k.model_b_flagged)} told yes by B · ${fmtInt(k.model_a_flagged)} by A`} />
+          n={`n = ${fmtInt(k.model_b_flagged)} told yes by B (${fmtPct(k.model_b_flag_rate)}) · ${fmtInt(k.model_a_flagged)} by A (${fmtPct(k.model_a_flag_rate)})`} />
         <ModelKpi label="Relief cases identified (recall)" question="Of the complaints that got relief, how many got a yes?" loading={card.loading}
           b={k.model_b_recall} a={k.model_a_recall} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={`${pts(k.model_b_recall - k.model_a_recall)} for B`}
           benchmark="Benchmark: saying yes to everyone = 100%"
           n={`n = ${fmtInt(k.relief_count)} complaints that got relief`} />
+        <ModelKpi label="Precision and recall combined (F1)" question="One score for both: 0 = useless, 1 = perfect" loading={card.loading}
+          b={k.model_b_f1} a={k.model_a_f1} fmt={f1} aEmpty={aEmpty} bEmpty={bEmpty}
+          gap={k.model_a_f1 != null ? `${k.model_b_f1 >= k.model_a_f1 ? "+" : "−"}${Math.abs(k.model_b_f1 - k.model_a_f1).toFixed(2)} for B` : null}
+          benchmark={`Benchmark: saying yes to everyone = ${f1(k.f1_everyone)}`}
+          n={`n = ${fmtInt(n)} complaints evaluated`}
+          extra="Equal weight to precision and recall; we weight precision higher because false hope costs consumers." />
         <ModelKpi label="Better than guessing (lift)" question="How many times more often is its yes right than a guess?" loading={card.loading}
           b={k.model_b_lift} a={k.model_a_lift} fmt={times} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={k.model_a_lift ? `B is ${times(k.model_b_lift / k.model_a_lift)} A` : null}
           benchmark="Benchmark: 1.00× = no better than guessing"
           n={`n = ${fmtInt(n)} complaints evaluated`} />
-        <ModelKpi label="Share told yes" question="What share of consumers does it tell to file?" loading={card.loading}
-          b={k.model_b_flag_rate} a={k.model_a_flag_rate} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
-          gap={`${pts(k.model_b_flag_rate - k.model_a_flag_rate)} for B`}
-          benchmark={`Benchmark: ${fmtPct(k.eval_relief_rate)} actually got relief`}
-          n={`n = ${fmtInt(n)} complaints evaluated`} />
       </div>}
 
-      {reco && <div className="cf-reco" aria-live="polite"><b>Recommendation:</b> {reco}</div>}
-
       <div className="cf-grid">
+        {/* b. How the threshold changes results */}
         <Card wide title={curveTitle} sub={curveSub} loading={bDist.loading || aDist.loading}
           note={`The cutoff only changes results where many complaints share a score: most Model B scores are ${bigScores.join(", ") || "…"}. Model A never scores above ${RULE_A_MAX}, so above ${RULE_A_MAX} it never says yes. The dashed line is the average relief rate; cutoffs that say yes to fewer than 0.5% of complaints are left out of the precision line.${high < 100 ? ` The cutoff's upper end is set to ${high}: keep it at 100.` : ""}`}>
           <ErrorNote error={bDist.error || aDist.error} />
@@ -253,13 +259,17 @@ export default function Dashboard({ givens }) {
           </div>
         </Card>
 
+        {/* c. Where each model wins or struggles */}
         <Card wide title={keyTitle} loading={key.loading}
           sub={`Precision at a cutoff of ${cut}, by product category, sorted by Model B. The dark tick is each category's average relief rate: a bar past the tick beats guessing. The Product category menu highlights categories here instead of hiding the others.`}
-          note="Credit Reporting is about 90% of the evaluated complaints, so it drives the totals above. Hover a bar for the gap vs. the average and n.">
+          note="Credit Reporting is about 90% of the evaluated complaints, so it drives the totals above. Hover a bar for the gap vs. the average, the share told yes and n.">
           <ErrorNote error={key.error} />
           {order.length > 0 && <ReactKeyView rows={key.rows} />}
         </Card>
       </div>
+
+      {/* d. Recommendation */}
+      {reco && <div className="cf-reco" aria-live="polite"><b>Recommendation</b>{reco}</div>}
 
       <p className="cf-note">
         Method: both models learned only from finished complaints received in 2023–2024 and are evaluated on finished complaints received January 2025

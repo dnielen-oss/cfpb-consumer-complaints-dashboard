@@ -27,6 +27,8 @@ query: evaluation is evaluated -> model_scorecard + {
   aggregate:
     model_a_flagged, model_b_flagged
     relief_count
+    #" F1 benchmark: the F1 of saying yes to every complaint (precision = the average relief rate, recall = 100%): 2 x rate / (1 + rate)
+    f1_everyone is 2 * eval_relief_rate / (1 + eval_relief_rate)
 }
 
 #" KEY VIEW: precision by product category, Model A vs. Model B (the same query as eval_vega, eval_react and eval_plotly)
@@ -35,7 +37,7 @@ query: key_view is eval_categories -> precision_by_category
 #" Model B at fixed cutoffs of 50 and 30 per product category, for the recommendation (ignores the slider and the Product category menu)
 query: cutoff_check is eval_categories -> {
   group_by: product_group
-  aggregate: eval_count, eval_relief_rate, b50_precision, b50_recall, b30_precision, b30_recall
+  aggregate: eval_count, eval_relief_rate, b50_precision, b50_recall, b50_lift, b30_precision, b30_recall, b30_lift
   order_by: eval_count desc
 }
 

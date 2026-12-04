@@ -17,6 +17,10 @@ source: eval_categories is complaints extend {
     b30_precision is count() { where: score_b >= 30 and is_relief } / count() { where: score_b >= 30 }
     #" Model B's recall at a fixed cutoff of 30: evaluated complaints scoring 30 or higher that got relief / all evaluated complaints that got relief
     b30_recall is count() { where: score_b >= 30 and is_relief } / count() { where: is_relief }
+    #" Model B's lift at a fixed cutoff of 50: b50_precision / eval_relief_rate (1.0 = no better than guessing)
+    b50_lift is b50_precision / eval_relief_rate
+    #" Model B's lift at a fixed cutoff of 30: b30_precision / eval_relief_rate (1.0 = no better than guessing)
+    b30_lift is b30_precision / eval_relief_rate
 
   view:
     #" KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
