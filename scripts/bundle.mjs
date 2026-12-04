@@ -41,7 +41,7 @@ console.log(after !== before ? 'top bar recolored navy' : 'WARNING: top bar colo
 // malloyyo lists the pages alphabetically by file name (Companies, Geography, Overview, ...) on the
 // start page (index.html) and in the top bar's page switcher. Put both in the same order as the
 // page tabs. (Renaming the files would also do it, but would change every page's address.)
-const ORDER = ['overview', 'companies', 'products', 'geography', 'response', 'evaluation'];
+const ORDER = ['overview', 'companies', 'products', 'geography', 'response', 'advice', 'evaluation'];
 const rank = (html) => {
   const m = html.match(/href="\.\/([a-z-]+)\.html"/);
   const i = m ? ORDER.indexOf(m[1]) : -1;

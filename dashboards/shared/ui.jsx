@@ -1,4 +1,4 @@
-// Shared by all six pages: colors, CSS, chart theme, page frame (header, page tabs,
+// Shared by all seven pages: colors, CSS, chart theme, page frame (header, page tabs,
 // sticky filter bar), number formats, and the cards/tables/charts every page uses.
 // Each page's .malloy file owns its queries; its .jsx only lays them out with these pieces.
 import React, { useRef, useState } from "react";
@@ -116,20 +116,26 @@ export const PAGES = [
   { slug: "products", label: "Products & Issues" },
   { slug: "geography", label: "Geography" },
   { slug: "response", label: "Response & Resolution" },
-  { slug: "evaluation", label: "Is It Worth Filing?" },
+  { slug: "advice", label: "Should I File?" },
+  { slug: "evaluation", label: "Model Check" },
 ];
 const GIVEN_NAMES = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE", "EXCLUDE_CREDIT", "DRILL_PRODUCT", "DRILL_SUBPRODUCT", "DRILL_ISSUE", "CUTOFF", "PRODUCT", "ISSUE"];
 
-// Page tabs. Switching pages asks the host page to navigate (the same message malloyyo's own
-// drill links use) and hands it every menu value, so the selections carry over in the URL.
-function Tabs({ current }) {
+// Switching pages asks the host page to navigate (the same message malloyyo's own drill links
+// use) and hands it every menu value, so the selections carry over in the URL.
+export function useGoTo() {
   const values = GIVEN_NAMES.map((n) => [n, useGiven(n).value]);
-  const go = (slug) => {
-    if (slug === current) return;
+  return (slug) => {
     const givens = {};
     for (const [n, v] of values) if (v !== undefined && v !== null && v !== "" && v !== false) givens[n] = String(v);
     window.parent.postMessage({ type: "navigate", dashboard: slug, givens }, "*");
   };
+}
+
+// Page tabs.
+function Tabs({ current }) {
+  const goTo = useGoTo();
+  const go = (slug) => { if (slug !== current) goTo(slug); };
   return (
     <nav className="cf-tabs" aria-label="Pages">
       {PAGES.map((p) => (
@@ -145,7 +151,7 @@ function Tabs({ current }) {
 // Years menu, because its period is fixed, and adds the cutoff slider).
 const DEFAULT_MENUS = ["STATE", "PRODUCT_GROUPS", "COMPANY", "YEAR_RANGE"];
 
-export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, children }) {
+export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT_MENUS, footer, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -170,11 +176,13 @@ export function PageShell({ current, title, intro, extraFilters, menus = DEFAULT
         </header>
         {children}
         <footer className="cf-footer">
+          {footer || <>
           Data: the CFPB's public{" "}
           <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">Consumer Complaint Database</a>,
           one row per complaint (Dec 2011 – Nov 14, 2026), copied from my{" "}
           <a href="https://huggingface.co/datasets/DNielen/cfpb-consumer-complaints" target="_blank" rel="noreferrer">Hugging Face dataset</a>.
           Relief = closed with monetary or non-monetary relief (including the older "Closed with relief" code).
+          </>}
         </footer>
       </main>
     </div>

@@ -1,10 +1,10 @@
-// Page 6: Is it worth filing? Rule A vs. Model B. Queries: evaluation.malloy. Shared pieces: shared/ui.jsx.
+// Page 7: Model Check, Rule A vs. Model B. Queries: evaluation.malloy. Shared pieces: shared/ui.jsx.
 // Layout (Chapter 24): a takeaway sentence, a KPI strip comparing the two models (each number with
 // its benchmark, the gap to Rule A and n), then two main visuals: how the cutoff trades precision
 // for recall, and where each model wins or struggles by product category.
 // Colors: Model B = the one accent color, Rule A = neutral gray, reference lines = dark dashed.
 import React from "react";
-import { Controls, Given, useGiven } from "@malloyyo/dashboard";
+import { useGiven } from "@malloyyo/dashboard";
 import { PageShell, Card, ErrorNote, Chart, useRows, usePicked, frame, vegaConfig, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
 
 const B_COLOR = C.accent;        // Model B
@@ -207,142 +207,12 @@ function segmentRows(rows) {
   return out;
 }
 
-// ── "Should you file?" ───────────────────────────────────────────────
-const MIN_N = 100;   // fewer finished complaints like yours than this: too few to give advice
-const ADVICE_CSS = `
-.cf-h2 { font-size: 22px; margin: 18px 0 2px; }
-.cf-h2 + .cf-intro { margin-bottom: 4px; }
-.cf-advice { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 16px; }
-.cf-verdict { border-left: 6px solid ${C.neutral}; }
-.cf-verdict.yes { border-left-color: #1B7F5B; }
-.cf-verdict .kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: ${C.sub}; }
-.cf-verdict .big { font-size: 34px; font-weight: 750; line-height: 1.15; margin: 6px 0 10px; }
-.cf-verdict.yes .big { color: #1B7F5B; }
-.cf-verdict .why { font-size: 16px; line-height: 1.5; margin: 0; }
-.cf-verdict .fine { font-size: 13px; color: ${C.sub}; margin: 10px 0 0; line-height: 1.45; }
-.cf-facts { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
-.cf-facts li { font-size: 15px; line-height: 1.4; }
-.cf-facts .num { font-size: 22px; font-weight: 700; margin-right: 6px; font-variant-numeric: tabular-nums; }
-.cf-facts .n { display: block; font-size: 12px; color: ${C.sub}; }
-.cf-tip { background: #F1F7F4; border: 1px solid #CFE6DA; border-radius: 10px; padding: 10px 14px; font-size: 14px; }
-.cf-section-filters { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 8px 18px 12px; max-width: 420px; }
-.cf-section-filters > * { background: #fff !important; border: 0 !important; margin: 0 !important; padding: 0 !important; }
-.cf-section-filters .dash-range { width: 100% !important; }
-.cf-section-filters label, .cf-section-filters .dash-label { color: ${C.sub}; }
-`;
-
-const above = (x, avg) => (x == null || avg == null ? "" : x > avg + 0.02 ? "above" : x < avg - 0.02 ? "below" : "about the same as");
-
-function Verdict({ v, avg, anyPick, loading, ready }) {
-  if (!ready) return <Card loading><p>Loading…</p></Card>;
-  const n = v.finished_count || 0;
-  const evalN = v.eval_count || 0;
-  if (n === 0) {
-    return (
-      <section className="cf-card cf-verdict">
-        <div className="kicker">Our advice</div>
-        <div className="big">No complaints like yours yet</div>
-        <p className="why">No finished complaints since January 2025 match this product, issue and company. Try clearing the Company or Issue menu.</p>
-      </section>
-    );
-  }
-  if (evalN < MIN_N) {
-    return (
-      <section className={"cf-card cf-verdict" + (loading ? " cf-loading" : "")}>
-        <div className="kicker">Our advice</div>
-        <div className="big">Too few similar complaints to judge</div>
-        <p className="why">Only {fmtInt(evalN)} finished complaints since January 2025 match your choices, too few for confident advice (we need at least {MIN_N}).
-          Try clearing the Company or Issue menu to compare with more complaints.</p>
-      </section>
-    );
-  }
-  const share = v.advice_file_share;
-  const yes = share >= 0.5;
-  const most = share >= 0.85 || share <= 0.15 ? "Almost all" : "Most";
-  const rel = above(v.pct_relief, avg);
-  const why = yes
-    ? `${most} complaints like yours (${fmtPct(share)}) score high enough for “worth filing”, and they got relief ${fmtPct(v.pct_relief)} of the time, ${rel} the ${fmtPct(avg)} average.`
-    : `${most} complaints like yours (${fmtPct(1 - share)}) score too low for “worth filing”, and they got relief ${fmtPct(v.pct_relief)} of the time, ${rel} the ${fmtPct(avg)} average.`;
-  return (
-    <section className={"cf-card cf-verdict" + (yes ? " yes" : "") + (loading ? " cf-loading" : "")}>
-      <div className="kicker">Our advice{anyPick ? " for complaints like yours" : " for a typical complaint"}</div>
-      <div className="big">{yes ? "Worth filing" : "Probably not worth filing"}</div>
-      <p className="why">{why}</p>
-      <p className="fine">
-        {yes
-          ? <>Not a guarantee: {fmtPct(1 - v.advice_file_precision)} of the complaints we called “worth filing” still ended without relief.</>
-          : <>Filing is free and takes about half an hour, and {fmtPct(v.advice_skip_relief_rate)} of the complaints we called “probably not” still got relief.</>}
-        {" "}Based on {fmtInt(evalN)} finished complaints received January 2025 to October 2026{anyPick ? "" : ". Pick your product, issue and company in the menus at the top for advice about your situation"}.
-      </p>
-    </section>
-  );
-}
-
-function Facts({ v, avg, company, loading }) {
-  const fin = v.finished_count || 0;
-  if (!loading && fin === 0) {
-    return (
-      <Card title="Complaints Like Yours, January 2025 – October 2026">
-        <p className="cf-sub">No finished complaints match these menu choices, so there is nothing to report.</p>
-      </Card>
-    );
-  }
-  const rows = [
-    [fmtPct(v.pct_relief), `of complaints like yours got relief (the average is ${fmtPct(avg)})`, `n = ${fmtInt(fin)} finished complaints`],
-    [fmtPct(v.pct_monetary), "got money back", `${fmtInt(v.monetary_count)} of ${fmtInt(fin)} finished complaints`],
-    [fmtPct(v.pct_late), company ? "of the time the company responded late or not at all" : "of the time the company responded late or not at all (all companies)",
-      `${fmtInt(v.late_count)} of ${fmtInt(v.complaint_count)} complaints`],
-    v.advice_file_count
-      ? [fmtPct(v.advice_file_precision), "of the time, we were right when we said “worth filing” for complaints like yours (precision)",
-         `n = ${fmtInt(v.advice_file_count)} complaints we said were worth filing`]
-      : [fmtPct(v.advice_skip_relief_rate), "of complaints like yours got relief even though we said “probably not” (we never said “worth filing” here)",
-         `n = ${fmtInt(v.advice_skip_count)} complaints we said were probably not worth filing`],
-  ];
-  return (
-    <Card title="Complaints Like Yours, January 2025 – October 2026" loading={loading}>
-      <ul className="cf-facts">
-        {rows.map(([num, text, n], i) => (
-          <li key={i}><span className="num">{num}</span>{text}<span className="n">{n}</span></li>
-        ))}
-      </ul>
-    </Card>
-  );
-}
-
-// Only shown when it is true in the data, for complaints like yours, with enough complaints on both sides.
-function ChannelTip({ rows }) {
-  const get = (g) => rows.find((r) => r.channel_group === g);
-  const web = get("Digital (Web/App)"), mail = get("Phone & Mail");
-  if (!web || !mail || web.finished_count < MIN_N || mail.finished_count < MIN_N) return null;
-  const diff = web.pct_relief - mail.pct_relief;
-  if (Math.abs(diff) < 0.05) return null;
-  const better = diff > 0 ? ["online", web, "by phone or mail", mail] : ["by phone or mail", mail, "online", web];
-  return (
-    <div className="cf-tip">
-      <b>Tip:</b> complaints like yours filed {better[0]} got relief {fmtPct(better[1].pct_relief)} of the time,
-      vs. {fmtPct(better[3].pct_relief)} for those filed {better[2]} ({fmtInt(web.finished_count)} filed online, {fmtInt(mail.finished_count)} by phone or mail).
-      This is a pattern in past complaints, not proof that the channel itself made the difference.
-    </div>
-  );
-}
-
 export default function Dashboard({ givens }) {
-  // Should you file?
-  const adv = useRows("advice", givens);
-  const avgQ = useRows("average", givens);
-  const chan = useRows("by_channel", givens);
-  const cat = useRows("picked_category", givens);
-  const product = usePicked("PRODUCT"), issue = usePicked("ISSUE"), company = usePicked("COMPANY");
-  const anyPick = product.length + issue.length + company.length > 0;
-  const v = adv.rows[0] || {};
-  const avg = (avgQ.rows[0] || {}).pct_relief;
-
-  // How we know the advice is any good
   const card = useRows("evaluation", givens);
   const seg = useRows("by_product", givens);
   const bDist = useRows("model_b_scores", givens);
   const aDist = useRows("rule_a_scores", givens);
-  const picked = product.length ? cat.rows.map((r) => r.product_group) : [];
+  const picked = usePicked("PRODUCT_GROUPS");
   const { low: cut, high } = useCutoff();
 
   const k = card.rows[0] || {};
@@ -403,36 +273,21 @@ export default function Dashboard({ givens }) {
       <>
         At a setting of {cut}, <b>Model B is right {fmtPct(k.model_b_precision)} of the time it says “file”</b>, against a {fmtPct(k.eval_relief_rate)} average relief rate; {aPart}.
         It still tells {fmtPct(k.model_b_recall)} of the people who got relief to file.
-        <span className="small">Based on {fmtInt(n)} finished complaints{anyPick ? " like yours" : ""} received January 2025 to October 2026 (both models learned only from 2023–2024).</span>
+        <span className="small">Based on {fmtInt(n)} finished complaints{picked.length ? ` (${picked.join(", ")})` : ""} received January 2025 to October 2026 (both models learned only from 2023–2024).</span>
       </>
     );
   }
 
   return (
-    <PageShell current="evaluation" title="Is It Worth Filing a CFPB Complaint?"
-      menus={["PRODUCT", "ISSUE", "COMPANY"]}
-      intro="Tell us what your complaint is about in the menus above, and we'll say whether a complaint to the Consumer Financial Protection Bureau (CFPB) is likely to get you relief, based on what happened to millions of similar complaints.">
-      <style>{PAGE_CSS + ADVICE_CSS}</style>
-
-      {/* ── 1. Should you file? ── */}
-      <h2 className="cf-h2">Should You File?</h2>
-      <ErrorNote error={adv.error} />
-      <div className="cf-advice">
-        <Verdict v={v} avg={avg} anyPick={anyPick} loading={adv.loading} ready={adv.ready && avgQ.ready} />
-        <Facts v={v} avg={avg} company={company.length > 0} loading={adv.loading} />
-      </div>
-      <ChannelTip rows={chan.rows} />
-
-      {/* ── 2. How we know this advice is any good ── */}
-      <h2 className="cf-h2">How We Know This Advice Is Any Good: Model B vs. a Simple Rule</h2>
-      <p className="cf-intro">
-        The advice above comes from <b>Model B</b>. We check it against <b>Rule A</b>, a simple rule that looks only at the product: it says “file” when that
-        product got relief often enough in 2023–2024. Model B also uses the issue, the company and whether you file online. Both give every complaint a score
-        from 0 to 100 (a ranking, not a chance of relief); a complaint scoring at or above the setting below is told to file. The advice above always uses 50.
-      </p>
-      <div className="cf-section-filters">
-        <Controls><Given name="CUTOFF" /></Controls>
-      </div>
+    <PageShell current="evaluation" title="Model Check: Is the Advice Any Good?"
+      menus={["PRODUCT_GROUPS", "CUTOFF"]}
+      intro={<>
+        The advice on <b>Should I File?</b> comes from <b>Model B</b>. We check it against <b>Rule A</b>, a simple rule that looks only at the product: it says
+        “file” when that product got relief often enough in 2023–2024. Model B also uses the issue, the company and whether you file online. Both give every
+        complaint a score from 0 to 100 (a ranking, not a chance of relief); a complaint scoring at or above “How picky the advice is (cutoff)” is told to
+        file. Should I File? always uses 50.
+      </>}>
+      <style>{PAGE_CSS}</style>
 
       <div className="cf-takeaway" aria-live="polite">{takeaway}</div>
 
@@ -486,7 +341,7 @@ export default function Dashboard({ givens }) {
         </Card>
 
         <Card wide title={segTitle} loading={seg.loading}
-          sub={`At your setting (${cut}). Left: how often “file” was right, with a dark tick at each category's average relief rate. Right: how many of the people who got relief were told to file. Every category stays on the chart${picked.length ? "; your product's category is highlighted" : ""}.`}
+          sub={`At your setting (${cut}). Left: how often “file” was right, with a dark tick at each category's average relief rate. Right: how many of the people who got relief were told to file. Every category stays on the chart${picked.length ? "; the categories you picked are highlighted" : ""}.`}
           note="Credit Reporting is about 90% of the evaluated complaints, so it drives the overall numbers above. Small categories rest on fewer complaints: hover to see n.">
           <ErrorNote error={seg.error} />
           <div className="cf-grid" style={{ gap: 8 }}>

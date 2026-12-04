@@ -1,0 +1,37 @@
+##! experimental.givens
+##! experimental.access_modifiers
+import "../complaints.malloy"            // bare import: the menu givens must be in this file's scope
+
+// Page 6: Should I file? (the consumer's page). Layout: advice.jsx.
+// For the consumer's product, issue and company: how complaints like theirs turned out
+// (January 2025 - October 2026), and a short label from Model B at the default cutoff of 50.
+// The model's evaluation is on the next page, Model Check (evaluation.malloy).
+
+#" Complaints received January 2025 to October 2026, narrowed by the Product, Issue and Company menus: complaints like the consumer's
+source: like_yours is complaints extend {
+  where:
+    date_received >= @2025-01-01 and date_received < @2026-11-01,
+    product ~ $PRODUCT,
+    issue ~ $ISSUE,
+    company ~ $COMPANY
+}
+
+#" How complaints like yours turned out: relief rate, money back, on-time responses, how many finished complaints, and the share Model B (default cutoff 50) advises to file
+# artifact { title="Should I File?" }
+query: odds is like_yours -> {
+  aggregate:
+    finished_count, pct_relief, pct_monetary
+    complaint_count, pct_timely
+    eval_count, advice_file_share
+}
+
+#" Relief rate by filing channel for complaints like yours (for the "file online?" tip)
+query: by_channel is like_yours -> {
+  group_by: channel_group
+  aggregate: finished_count, pct_relief
+}
+
+#" How reliable the advice is overall: how often Model B's "worth filing" (default cutoff 50) was right, vs. the average relief rate (what guessing would get), January 2025 - October 2026
+query: reliability is complaints -> {
+  aggregate: advice_file_precision, eval_relief_rate, advice_file_count
+}
