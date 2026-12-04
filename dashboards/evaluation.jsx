@@ -4,7 +4,7 @@
 // Layout (Chapter 24), in the order a manager asks: the decision and, right under it, the
 // recommendation (three bullets computed from the numbers); a KPI strip (precision, recall, F1,
 // lift: Model B big, Model A and the gap; benchmark, question and n on hover); precision and recall
-// at every cutoff; the key view, precision and recall by product category (React layer,
+// at cutoffs 30, 50 and 70 (shared/reactcutoffbars.jsx); the key view, precision and recall by product category (React layer,
 // shared/reactkeyview.jsx, chosen in Step 5b).
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
@@ -12,7 +12,7 @@ import { useGiven } from "@malloyyo/dashboard";
 import { PageShell, Card, ErrorNote, Chart, useRows, frame, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
 import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
 import { ReactKeyView } from "./shared/reactkeyview.jsx";
-import { ReactCurve } from "./shared/reactcurve.jsx";       // cutoff charts with the same hover card   // the key view uses the React layer (Step 5b)
+import { CutoffBars } from "./shared/reactcutoffbars.jsx";  // Model A and Model B at cutoffs 30, 50, 70   // the key view uses the React layer (Step 5b)
 
 const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
 const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
@@ -73,25 +73,6 @@ const PAGE_CSS = `
 .cf-legend .tick { display: inline-block; width: 3px; height: 13px; background: ${C.ref}; vertical-align: middle; margin-right: 6px; }
 `;
 
-// ── Visual 1: precision and recall at every cutoff, from the score counts ──
-function curve(rows, scoreKey, model) {
-  const total = rows.reduce((t, r) => t + r.eval_count, 0);
-  const totalRelief = rows.reduce((t, r) => t + r.relief_count, 0);
-  const out = [];
-  for (let c = 0; c <= 100; c += 5) {
-    let flagged = 0, hits = 0;
-    for (const r of rows) if (r[scoreKey] != null && r[scoreKey] >= c) { flagged += r.eval_count; hits += r.relief_count; }
-    out.push({
-      cutoff: c, model, flagged, hits, total, totalRelief,
-      precision: flagged > 0 && flagged >= total * 0.005 ? hits / flagged : null,   // too few complaints to trust: left out
-      recall: totalRelief ? hits / totalRelief : null,
-      share: total ? flagged / total : null,
-      base: total ? totalRelief / total : null,
-    });
-  }
-  return out;
-}
-
 // ── The recommendation: three short bullets, every number from Malloy ─
 // k = the evaluation query at the chosen cutoff; checkRows = cutoff_check (Model B at fixed cutoffs
 // of 50 and 30 per product category: b50_/b30_ precision, recall and lift).
@@ -116,8 +97,7 @@ export default function Dashboard({ givens }) {
   const key = useRows("key_view", givens);
   const check = useRows("cutoff_check", givens);
   const reco = useRows("reco_overall", givens);
-  const bDist = useRows("model_b_scores", givens);
-  const aDist = useRows("rule_a_scores", givens);
+  const bars = useRows("cutoff_bars", givens);       // fixed cutoffs 30/50/70: follows Product category and About you, not the slider
   const { low: cut, high } = useCutoff();
 
   const k = card.rows[0] || {};
@@ -126,9 +106,6 @@ export default function Dashboard({ givens }) {
   const aEmpty = card.ready && !none && !k.model_a_flagged;
   const bEmpty = card.ready && !none && !k.model_b_flagged;
 
-  // Visual 1
-  const bCurve = curve(bDist.rows, "model_b_score", "Model B");
-  const aCurve = curve(aDist.rows, "rule_a_score", "Model A");
 
   // Visual 2 (KEY VIEW)
   const order = key.rows.map((r) => r.product_group);
@@ -193,14 +170,9 @@ export default function Dashboard({ givens }) {
 
       <div className="cf-grid">
         {/* b. How the threshold changes results */}
-        <Card wide title="Stricter cutoffs lose relief cases" loading={bDist.loading || aDist.loading}>
-          <ErrorNote error={bDist.error || aDist.error} />
-          <div className="cv-pair">
-            <div><div className="cv-head"><div>Precision by cutoff</div></div>
-              <ReactCurve a={aCurve} b={bCurve} measure="precision" cut={cut} width={520} labelAt={0.12} room={240} /></div>
-            <div><div className="cv-head"><div>Recall by cutoff</div></div>
-              <ReactCurve a={aCurve} b={bCurve} measure="recall" cut={cut} width={520} labelAt={0.5} /></div>
-          </div>
+        <Card wide title="Stricter cutoffs lose relief cases" sub="Each model at three cutoffs. Higher cutoff = pickier." loading={bars.loading}>
+          <ErrorNote error={bars.error} />
+          <CutoffBars row={bars.rows[0]} />
         </Card>
 
         {/* c. Where each model wins or struggles */}

@@ -14,6 +14,69 @@ source: evaluated is complaints extend {
     is_evaluated,
     product_group ~ $PRODUCT_GROUPS,
     matches_about_you
+  // Fixed cutoffs 30, 50 and 70 for the "Stricter cutoffs lose relief cases" card: they follow the
+  // Product category and About you menus but not the cutoff slider.
+  measure:
+    #" Model A at a fixed cutoff of 30: evaluated complaints it says yes to (score 30 or higher)
+    a30_told is count() { where: score_a >= 30 }
+    #" Model A at a fixed cutoff of 30: complaints it says yes to that got relief
+    a30_hits is count() { where: score_a >= 30 and is_relief }
+    #" Model A at a fixed cutoff of 30: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    a30_precision is a30_hits / a30_told
+    #" Model A at a fixed cutoff of 30: recall = relief cases it says yes to / all evaluated complaints that got relief
+    a30_recall is a30_hits / relief_count
+    #" Model A at a fixed cutoff of 30: share of evaluated complaints it says yes to
+    a30_share is a30_told / eval_count
+    #" Model A at a fixed cutoff of 50: evaluated complaints it says yes to (score 50 or higher)
+    a50_told is count() { where: score_a >= 50 }
+    #" Model A at a fixed cutoff of 50: complaints it says yes to that got relief
+    a50_hits is count() { where: score_a >= 50 and is_relief }
+    #" Model A at a fixed cutoff of 50: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    a50_precision is a50_hits / a50_told
+    #" Model A at a fixed cutoff of 50: recall = relief cases it says yes to / all evaluated complaints that got relief
+    a50_recall is a50_hits / relief_count
+    #" Model A at a fixed cutoff of 50: share of evaluated complaints it says yes to
+    a50_share is a50_told / eval_count
+    #" Model A at a fixed cutoff of 70: evaluated complaints it says yes to (score 70 or higher)
+    a70_told is count() { where: score_a >= 70 }
+    #" Model A at a fixed cutoff of 70: complaints it says yes to that got relief
+    a70_hits is count() { where: score_a >= 70 and is_relief }
+    #" Model A at a fixed cutoff of 70: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    a70_precision is a70_hits / a70_told
+    #" Model A at a fixed cutoff of 70: recall = relief cases it says yes to / all evaluated complaints that got relief
+    a70_recall is a70_hits / relief_count
+    #" Model A at a fixed cutoff of 70: share of evaluated complaints it says yes to
+    a70_share is a70_told / eval_count
+    #" Model B at a fixed cutoff of 30: evaluated complaints it says yes to (score 30 or higher)
+    b30_told is count() { where: score_b >= 30 }
+    #" Model B at a fixed cutoff of 30: complaints it says yes to that got relief
+    b30_hits is count() { where: score_b >= 30 and is_relief }
+    #" Model B at a fixed cutoff of 30: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    b30_precision is b30_hits / b30_told
+    #" Model B at a fixed cutoff of 30: recall = relief cases it says yes to / all evaluated complaints that got relief
+    b30_recall is b30_hits / relief_count
+    #" Model B at a fixed cutoff of 30: share of evaluated complaints it says yes to
+    b30_share is b30_told / eval_count
+    #" Model B at a fixed cutoff of 50: evaluated complaints it says yes to (score 50 or higher)
+    b50_told is count() { where: score_b >= 50 }
+    #" Model B at a fixed cutoff of 50: complaints it says yes to that got relief
+    b50_hits is count() { where: score_b >= 50 and is_relief }
+    #" Model B at a fixed cutoff of 50: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    b50_precision is b50_hits / b50_told
+    #" Model B at a fixed cutoff of 50: recall = relief cases it says yes to / all evaluated complaints that got relief
+    b50_recall is b50_hits / relief_count
+    #" Model B at a fixed cutoff of 50: share of evaluated complaints it says yes to
+    b50_share is b50_told / eval_count
+    #" Model B at a fixed cutoff of 70: evaluated complaints it says yes to (score 70 or higher)
+    b70_told is count() { where: score_b >= 70 }
+    #" Model B at a fixed cutoff of 70: complaints it says yes to that got relief
+    b70_hits is count() { where: score_b >= 70 and is_relief }
+    #" Model B at a fixed cutoff of 70: precision = complaints it says yes to that got relief / all it says yes to (empty when it says yes to no one)
+    b70_precision is b70_hits / b70_told
+    #" Model B at a fixed cutoff of 70: recall = relief cases it says yes to / all evaluated complaints that got relief
+    b70_recall is b70_hits / relief_count
+    #" Model B at a fixed cutoff of 70: share of evaluated complaints it says yes to
+    b70_share is b70_told / eval_count
   dimension:
     #" Model A's score (the 2023-2024 relief rate of the complaint's product), 0-100
     rule_a_score is score_a
@@ -39,6 +102,18 @@ query: cutoff_check is eval_categories -> {
   group_by: product_group
   aggregate: eval_count, eval_relief_rate, b50_precision, b50_recall, b50_lift, b30_precision, b30_recall, b30_lift
   order_by: eval_count desc
+}
+
+#" Model A and Model B at fixed cutoffs of 30, 50 and 70 (precision, recall, share told yes, counts), for the cutoff bar chart. Follows the Product category and About you menus, not the slider.
+query: cutoff_bars is evaluated -> {
+  aggregate:
+    eval_count, relief_count, eval_relief_rate
+    a30_told, a30_hits, a30_precision, a30_recall, a30_share
+    a50_told, a50_hits, a50_precision, a50_recall, a50_share
+    a70_told, a70_hits, a70_precision, a70_recall, a70_share
+    b30_told, b30_hits, b30_precision, b30_recall, b30_share
+    b50_told, b50_hits, b50_precision, b50_recall, b50_share
+    b70_told, b70_hits, b70_precision, b70_recall, b70_share
 }
 
 #" The recommendation's first bullet: Model A vs. Model B at a fixed cutoff of 50 over all product categories (ignores the slider and the Product category menu)
