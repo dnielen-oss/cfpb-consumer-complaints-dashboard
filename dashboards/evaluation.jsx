@@ -1,11 +1,11 @@
 // Dashboard 1: Model Evaluation (for a manager). Queries: evaluation.malloy. Shared: shared/ui.jsx,
 // shared/keyview.jsx. Decision-maker: a manager at a consumer-advice organization choosing which
 // model, and which cutoff, should power a public "Should I file?" tool.
-// Layout (Chapter 24): the decision and a takeaway that updates with the menus; a KPI strip
-// (Model A vs. Model B: precision, recall, lift, share told yes, each with benchmark, delta and n);
-// visual 1, precision and recall at every cutoff; visual 2 (KEY VIEW), precision by product
-// category, drawn with the React layer (shared/reactkeyview.jsx, chosen in Step 5b); and a
-// recommendation backed by the numbers.
+// Layout (Chapter 24), in the order a manager asks: the decision and, right under it, the
+// recommendation (three bullets computed from the numbers); a KPI strip (precision, recall, F1,
+// lift: Model B big, Model A and the gap; benchmark, question and n on hover); precision and recall
+// at every cutoff; the key view, precision and recall by product category (React layer,
+// shared/reactkeyview.jsx, chosen in Step 5b).
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
 import { useGiven } from "@malloyyo/dashboard";
@@ -13,7 +13,6 @@ import { PageShell, Card, ErrorNote, Chart, useRows, frame, C, fmtPct, fmtInt, f
 import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
 import { ReactKeyView } from "./shared/reactkeyview.jsx";   // the key view uses the React layer (Step 5b)
 
-const RULE_A_MAX = 55;           // Model A's highest score (the best product relief rate in 2023-2024)
 const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
 const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
 const times = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2) + "×");
@@ -25,24 +24,20 @@ function useCutoff() {
   return { low: Number(nums[0]), high: nums.length > 1 ? Number(nums[1]) : 100 };
 }
 
-// ── KPI card: Model B big, Model A beside it, the gap, the benchmark and n ──
-function ModelKpi({ label, question, b, a, fmt, gap, aEmpty, bEmpty, benchmark, n, extra, loading }) {
+// ── KPI card: label, Model B's value big, "Model A X · gap for B". The question, benchmark and n
+// are in the card's hover tooltip (title).
+function ModelKpi({ label, b, a, fmt, gap, aEmpty, bEmpty, hoverText, loading }) {
   return (
-    <section className={"cf-card cf-kpi" + (loading ? " cf-loading" : "")}>
+    <section className={"cf-card cf-kpi mk" + (loading ? " cf-loading" : "")} title={hoverText}>
       <div className="label">{label}</div>
-      <div className="cf-q">{question}</div>
       <div className="value" style={{ color: C.text }}>
         <span className="cf-dot" style={{ background: B_COLOR }} />
-        {bEmpty ? <span className="cf-empty">Model B never says yes here</span> : <>{fmt(b)}<small>Model B</small></>}
+        {bEmpty ? <span className="cf-empty">B never says yes</span> : <>{fmt(b)}<small>Model B</small></>}
       </div>
       <div className="cf-vs">
         <span className="cf-dot small" style={{ background: A_COLOR }} />
-        {aEmpty ? <span>Model A never says yes at this cutoff</span> : <span>Model A: <b>{fmt(a)}</b></span>}
-        {!aEmpty && !bEmpty && gap && <span className="cf-gap">{gap}</span>}
+        {aEmpty ? <span>Model A never says yes</span> : <span>Model A {fmt(a)}{!bEmpty && gap ? <> · <b>{gap}</b></> : null}</span>}
       </div>
-      <div className="delta">{benchmark}</div>
-      <div className="delta cf-n">{n}</div>
-      {extra && <div className="delta cf-extra">{extra}</div>}
     </section>
   );
 }
@@ -64,7 +59,11 @@ const PAGE_CSS = `
 .cf-takeaway { background: #fff; border: 1px solid ${C.border}; border-left: 4px solid ${B_COLOR}; border-radius: 10px;
   padding: 14px 18px; font-size: 17px; line-height: 1.45; color: ${C.text}; }
 .cf-takeaway .small { display: block; font-size: 13px; color: ${C.sub}; margin-top: 4px; }
-.cf-reco { background: #F1F7F4; border: 1px solid #CFE6DA; border-radius: 10px; padding: 14px 18px; font-size: 16px; line-height: 1.5; }
+.cf-reco { background: #fff; border: 1px solid ${C.border}; border-left: 5px solid ${B_COLOR}; border-radius: 10px; padding: 14px 20px; font-size: 16px; line-height: 1.5; }
+.cf-reco .head { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: ${C.sub}; font-weight: 600; }
+.cf-reco .small { display: block; font-size: 12px; color: ${C.sub}; margin-top: 6px; }
+.mk { cursor: help; }
+.cf-shared-n { margin: -6px 0 0; font-size: 12px; color: ${C.sub}; }
 .cf-legend { display: flex; gap: 18px; font-size: 13px; color: ${C.sub}; align-items: center; flex-wrap: wrap; }
 .cf-legend .line { display: inline-block; width: 22px; border-top: 2px dashed ${C.ref}; vertical-align: middle; margin-right: 6px; }
 .cf-legend .tick { display: inline-block; width: 3px; height: 13px; background: ${C.ref}; vertical-align: middle; margin-right: 6px; }
@@ -124,26 +123,21 @@ function curveSpec(measure, title, cut, width) {
   };
 }
 
-// ── The recommendation: three bullets, every number from Malloy ──────
+// ── The recommendation: three short bullets, every number from Malloy ─
 // k = the evaluation query at the chosen cutoff; checkRows = cutoff_check (Model B at fixed cutoffs
 // of 50 and 30 per product category: b50_/b30_ precision, recall and lift).
-function recommendation(k, aEmpty, bEmpty, cut, checkRows) {
-  if (bEmpty) return null;
+function recommendation(k, aEmpty, cut, checkRows) {
   const items = [];
   const bBetter = aEmpty || k.model_b_precision > k.model_a_precision;
   items.push(bBetter
-    ? <><b>Use Model B.</b> At a cutoff of {cut} it is right {fmtPct(k.model_b_precision)} of the time when it says yes{aEmpty
-        ? <> (Model A never says yes)</> : <> vs. {fmtPct(k.model_a_precision)} for Model A</>}, and {times(k.model_b_lift)} better than guessing{aEmpty ? "" : <> vs. {times(k.model_a_lift)}</>}.</>
-    : <><b>Model B does not beat Model A here:</b> {fmtPct(k.model_b_precision)} vs. {fmtPct(k.model_a_precision)} right at a cutoff of {cut}.</>);
+    ? <><b>Use Model B:</b> right <b>{fmtPct(k.model_b_precision)}</b> of the time it says yes{aEmpty ? " (Model A never says yes)" : ` vs. ${fmtPct(k.model_a_precision)} for Model A`}; lift <b>{times(k.model_b_lift)}</b>{aEmpty ? "" : ` vs. ${times(k.model_a_lift)}`}.</>
+    : <><b>Model B does not beat Model A here:</b> right <b>{fmtPct(k.model_b_precision)}</b> vs. {fmtPct(k.model_a_precision)}.</>);
   const cr = checkRows.find((r) => r.product_group === "Credit Reporting");
-  if (cr) items.push(<><b>Keep cutoff 50 for Credit Reporting.</b> There Model B is {times(cr.b50_lift)} better than guessing at 50, but only {times(cr.b30_lift)} at 30
-    ({fmtPct(cr.b30_precision)} right vs. a {fmtPct(cr.eval_relief_rate)} average), so a lower cutoff would add mostly false hope.</>);
+  if (cr) items.push(<><b>Keep cutoff 50 for Credit Reporting:</b> at 30 its lift falls from {times(cr.b50_lift)} to <b>{times(cr.b30_lift)}</b>, barely better than guessing.</>);
   const gains = checkRows.filter((r) => r.product_group !== "Credit Reporting" && r.eval_count >= 1000 && r.b30_recall - r.b50_recall >= 0.10 && r.b30_lift >= 1.5);
   if (gains.length) {
     const lifts = gains.map((r) => r.b30_lift);
-    items.push(<><b>Use cutoff 30 for other products.</b> In {gains.map((r) => r.product_group).join(" and ")} it then identifies{" "}
-      {gains.map((r) => `${fmtPct(r.b30_recall)} instead of ${fmtPct(r.b50_recall)}`).join(" and ")} of relief cases, while staying{" "}
-      {times(Math.min(...lifts))}{lifts.length > 1 ? `–${times(Math.max(...lifts))}` : ""} better than guessing. Should I File? uses this rule.</>);
+    items.push(<><b>Use cutoff 30 for other products:</b> recall {gains.map((r, i) => <span key={r.product_group}>{i > 0 && ", "}{fmtPct(r.b50_recall)} → <b>{fmtPct(r.b30_recall)}</b> ({r.product_group})</span>)}, still <b>{times(Math.min(...lifts))}{lifts.length > 1 ? `–${times(Math.max(...lifts))}` : ""}</b> better than guessing.</>);
   }
   return <ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 }
@@ -178,31 +172,19 @@ export default function Dashboard({ givens }) {
   const flat = p50 != null && p70 != null && Math.abs(p70 - p50) < 0.03 && r50 - r70 > 0.1;
   const curveTitle = flat ? "A Stricter Cutoff Turns Away Relief Cases Without Making Model B More Reliable" : "How the Cutoff Trades Reliability for Reach";
   const curveSub = flat
-    ? `From 50 to 70, Model B's precision barely moves (${fmtPct(p50)} → ${fmtPct(p70)}) but its recall falls from ${fmtPct(r50)} to ${fmtPct(r70)}.`
-    : "Left: how often a yes was right (precision). Right: how many relief cases got a yes (recall).";
-  const bTotal = bDist.rows.reduce((t, r) => t + r.eval_count, 0) || 1;
-  const bigScores = bDist.rows.filter((r) => r.eval_count / bTotal >= 0.03).map((r) => r.model_b_score);
+    ? `From 50 to 70, Model B's precision barely moves (${fmtPct(p50)} → ${fmtPct(p70)}) while its recall falls from ${fmtPct(r50)} to ${fmtPct(r70)}.`
+    : "Left: how often a yes was right. Right: how many relief cases got a yes.";
 
   // Visual 2 (KEY VIEW)
   const order = key.rows.map((r) => r.product_group);
   const nonCR = key.rows.filter((r) => r.product_group !== "Credit Reporting");
   const keyTitle = nonCR.length && nonCR.every((r) => !r.model_a_flagged && r.model_b_flagged)
-    ? "Outside Credit Reporting, Only Model B Ever Says Yes, and It Is Right Well Above the Average"
+    ? "Outside Credit Reporting, Model A Finds No Relief Cases; Model B Is Right Well Above Average"
     : key.rows.length && key.rows.every((r) => r.model_b_flagged && (!r.model_a_flagged || r.model_b_precision > r.model_a_precision))
       ? "Model B Is Right More Often Than Model A in Every Product Category"
-      : "Precision by Product Category";
+      : "Precision and Recall by Product Category";
 
-  // Takeaway
-  let takeaway;
-  if (!card.ready || (card.loading && n === 0)) takeaway = "Loading…";
-  else if (none) takeaway = "No finished complaints match these menu choices. Try Clear filters.";
-  else if (bEmpty) takeaway = `At a cutoff of ${cut}, Model B never says yes, so there is nothing to compare. Lower the cutoff.`;
-  else {
-    const aPart = aEmpty ? "Model A never says yes at this cutoff" : `Model A is right ${fmtPct(k.model_a_precision)} of the time (${pts(k.model_b_precision - k.model_a_precision)} for Model B)`;
-    takeaway = <>At a cutoff of {cut}, <b>Model B is right {fmtPct(k.model_b_precision)} of the time it says yes</b>, against a {fmtPct(k.eval_relief_rate)} average relief rate; {aPart}. Model B identifies {fmtPct(k.model_b_recall)} of the complaints that received relief.
-      <span className="small">n = {fmtInt(n)} finished complaints received January 2025 to October 2026 (both models learned only from 2023–2024).</span></>;
-  }
-  const reco = card.ready && !none ? recommendation(k, aEmpty, bEmpty, cut, check.rows) : null;
+  const loadingFirst = !card.ready || (card.loading && n === 0);
 
   return (
     <PageShell current="evaluation" title="Model Evaluation"
@@ -214,7 +196,16 @@ export default function Dashboard({ givens }) {
         <p className="cf-decision">The decision</p>
         <p>Which model, and at what cutoff, should our organization use to identify complaints that are likely to receive relief?</p>
       </div>
-      <div className="cf-takeaway" aria-live="polite">{takeaway}</div>
+
+      {/* The answer first: the recommendation, computed from the numbers below */}
+      <div className="cf-reco" aria-live="polite">
+        <div className="head">Recommendation</div>
+        {loadingFirst ? <p style={{ margin: "6px 0 0" }}>Loading…</p>
+          : none ? <p style={{ margin: "6px 0 0" }}>No finished complaints match these menu choices. Try Clear filters.</p>
+          : bEmpty ? <p style={{ margin: "6px 0 0" }}>At a cutoff of {cut} Model B never says yes. Lower the cutoff.</p>
+          : recommendation(k, aEmpty, cut, check.rows)}
+        <span className="small">At a cutoff of {cut} · n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · both models learned only from 2023–2024</span>
+      </div>
 
       <div className="cf-legend">
         <span><span className="cf-dot small" style={{ background: B_COLOR }} />Model B</span>
@@ -225,51 +216,42 @@ export default function Dashboard({ givens }) {
       {/* a. Which is more precise, which catches more, which is better overall */}
       <ErrorNote error={card.error} />
       {!none && <div className="cf-kpis">
-        <ModelKpi label="Right when it says yes (precision)" question="When it says yes, how often did relief come?" loading={card.loading}
+        <ModelKpi label="Precision" loading={card.loading}
           b={k.model_b_precision} a={k.model_a_precision} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={`${pts(k.model_b_precision - k.model_a_precision)} for B`}
-          benchmark={`Benchmark: ${fmtPct(k.eval_relief_rate)} average relief rate`}
-          n={`n = ${fmtInt(k.model_b_flagged)} told yes by B (${fmtPct(k.model_b_flag_rate)}) · ${fmtInt(k.model_a_flagged)} by A (${fmtPct(k.model_a_flag_rate)})`} />
-        <ModelKpi label="Relief cases identified (recall)" question="Of the complaints that got relief, how many got a yes?" loading={card.loading}
+          hoverText={`Right when it says yes: when a model says yes, how often did relief come?\nBenchmark: ${fmtPct(k.eval_relief_rate)} (the average relief rate: guessing yes)\nn = ${fmtInt(k.model_b_flagged)} told yes by Model B (${fmtPct(k.model_b_flag_rate)}), ${fmtInt(k.model_a_flagged)} by Model A (${fmtPct(k.model_a_flag_rate)})`} />
+        <ModelKpi label="Recall" loading={card.loading}
           b={k.model_b_recall} a={k.model_a_recall} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={`${pts(k.model_b_recall - k.model_a_recall)} for B`}
-          benchmark="Benchmark: saying yes to everyone = 100%"
-          n={`n = ${fmtInt(k.relief_count)} complaints that got relief`} />
-        <ModelKpi label="Precision and recall combined (F1)" question="One score for both: 0 = useless, 1 = perfect" loading={card.loading}
+          hoverText={`Relief cases found: of the complaints that got relief, how many got a yes?\nBenchmark: 100% (saying yes to everyone)\nn = ${fmtInt(k.relief_count)} complaints that got relief`} />
+        <ModelKpi label="F1" loading={card.loading}
           b={k.model_b_f1} a={k.model_a_f1} fmt={f1} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={k.model_a_f1 != null ? `${k.model_b_f1 >= k.model_a_f1 ? "+" : "−"}${Math.abs(k.model_b_f1 - k.model_a_f1).toFixed(2)} for B` : null}
-          benchmark={`Benchmark: saying yes to everyone = ${f1(k.f1_everyone)}`}
-          n={`n = ${fmtInt(n)} complaints evaluated`}
-          extra="Equal weight to precision and recall; we weight precision higher because false hope costs consumers." />
-        <ModelKpi label="Better than guessing (lift)" question="How many times more often is its yes right than a guess?" loading={card.loading}
+          hoverText={`Precision and recall in one score (0 = useless, 1 = perfect), with equal weight on both; we weight precision higher because false hope costs consumers.\nBenchmark: ${f1(k.f1_everyone)} (saying yes to everyone)\nn = ${fmtInt(n)} complaints evaluated`} />
+        <ModelKpi label="Lift" loading={card.loading}
           b={k.model_b_lift} a={k.model_a_lift} fmt={times} aEmpty={aEmpty} bEmpty={bEmpty}
           gap={k.model_a_lift ? `B is ${times(k.model_b_lift / k.model_a_lift)} A` : null}
-          benchmark="Benchmark: 1.00× = no better than guessing"
-          n={`n = ${fmtInt(n)} complaints evaluated`} />
+          hoverText={`Better than guessing: how many times more often its yes is right than a guess.\nBenchmark: 1.00× (no better than guessing)\nn = ${fmtInt(n)} complaints evaluated`} />
       </div>}
+      {!none && <p className="cf-shared-n">n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: hover a card</p>}
 
       <div className="cf-grid">
         {/* b. How the threshold changes results */}
-        <Card wide title={curveTitle} sub={curveSub} loading={bDist.loading || aDist.loading}
-          note={`The cutoff only changes results where many complaints share a score: most Model B scores are ${bigScores.join(", ") || "…"}. Model A never scores above ${RULE_A_MAX}, so above ${RULE_A_MAX} it never says yes. The dashed line is the average relief rate; cutoffs that say yes to fewer than 0.5% of complaints are left out of the precision line.${high < 100 ? ` The cutoff's upper end is set to ${high}: keep it at 100.` : ""}`}>
+        <Card wide title={curveTitle} sub={curveSub} loading={bDist.loading || aDist.loading}>
           <ErrorNote error={bDist.error || aDist.error} />
           <div className="cf-grid" style={{ gap: 8 }}>
             <Chart spec={curveSpec("precision", "Right when it says yes (precision)", cut, 488)} rows={curveRows} />
-            <Chart spec={curveSpec("recall", "Relief cases identified (recall)", cut, 488)} rows={curveRows} />
+            <Chart spec={curveSpec("recall", "Relief cases found (recall)", cut, 488)} rows={curveRows} />
           </div>
         </Card>
 
         {/* c. Where each model wins or struggles */}
         <Card wide title={keyTitle} loading={key.loading}
-          sub={`Precision at a cutoff of ${cut}, by product category, sorted by Model B. The dark tick is each category's average relief rate: a bar past the tick beats guessing. The Product category menu highlights categories here instead of hiding the others.`}
-          note="Credit Reporting is about 90% of the evaluated complaints, so it drives the totals above. Hover a bar for the gap vs. the average, the share told yes and n.">
+          sub={`At a cutoff of ${cut}, sorted by Model B; the dark tick is each category's average relief rate. Hover a bar for details.`}>
           <ErrorNote error={key.error} />
-          {order.length > 0 && <ReactKeyView rows={key.rows} />}
+          {order.length > 0 && <ReactKeyView rows={key.rows} panels={["precision", "recall"]} plot={440} />}
         </Card>
       </div>
-
-      {/* d. Recommendation */}
-      {reco && <div className="cf-reco" aria-live="polite"><b>Recommendation</b>{reco}</div>}
 
       <p className="cf-note">
         Method: both models learned only from finished complaints received in 2023–2024 and are evaluated on finished complaints received January 2025

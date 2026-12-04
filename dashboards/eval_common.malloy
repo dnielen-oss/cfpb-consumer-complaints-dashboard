@@ -23,7 +23,7 @@ source: eval_categories is complaints extend {
     b30_lift is b30_precision / eval_relief_rate
 
   view:
-    #" KEY VIEW: precision of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+    #" KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
     precision_by_category is {
       group_by:
         product_group
@@ -32,6 +32,11 @@ source: eval_categories is complaints extend {
         eval_count, relief_count, eval_relief_rate
         model_a_flagged, model_b_flagged
         model_a_precision, model_b_precision
+        model_a_recall, model_b_recall
+        #" Relief cases Model A says yes to (the top of its recall)
+        a_relief_found is count() { where: is_flagged_a and is_relief }
+        #" Relief cases Model B says yes to (the top of its recall)
+        b_relief_found is count() { where: is_flagged_b and is_relief }
         # percent
         a_vs_average is model_a_precision - eval_relief_rate
         # percent
