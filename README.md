@@ -89,6 +89,22 @@ place in it is saved in the URL. Menu choices also carry over when you switch pa
 | `scripts/screenshots.mjs` | Takes the screenshots in `screenshots/` |
 | `original/semantic_model.malloynb` | My original notebook from the semantic-model assignment |
 
+## Metric Definitions
+
+Every number on the dashboard comes from one of these measures in `complaints.malloy`. Model A is the
+simple rule (Rule A, score from the product only); Model B also uses the issue, the company and the
+filing channel.
+
+| Question | Measure | Definition, including the catch |
+|---|---|---|
+| How often do complaints like mine get relief? | `pct_relief` | Complaints closed with relief (monetary, non-monetary, or the older "Closed with relief" code) ÷ finished complaints. "In progress" complaints are excluded from the denominator, because they have no outcome yet. |
+| How often is it actual money back? | `pct_monetary` | Complaints closed with monetary relief ÷ finished complaints. "In progress" complaints are excluded. |
+| Will the company respond on time? | `pct_late` | Complaints the company answered late or not at all (the CFPB's `timely_response` = false) ÷ all complaints sent to the company, "In progress" included. Descriptive only: it is never a model input. |
+| When the model says "file", how often is it right? | `model_a_precision`, `model_b_precision` | Evaluated complaints the model flags as "worth filing" that got relief ÷ all evaluated complaints it flags. Evaluated = finished complaints received January 2025 to October 2026 only (the models learned from 2023–2024). Flagged = a score at or above the cutoff, default 50. Model A never scores above 55, so above a cutoff of 55 it flags no one and its precision is empty. |
+| If I would have won, would it have told me to file? | `model_a_recall`, `model_b_recall` | Evaluated complaints that got relief and that the model flags ÷ all evaluated complaints that got relief. Same period and cutoff (default 50). Model A's recall is 0% above a cutoff of 55. |
+| Is the model better than guessing? | `model_a_lift`, `model_b_lift` | The model's precision ÷ the relief rate of the same evaluated complaints (`eval_relief_rate`, same filters, January 2025 to October 2026). 1.00 = no better than guessing. Empty when the model flags no one (Model A above 55). |
+| How often would it give me false hope? | `model_a_false_hope_rate`, `model_b_false_hope_rate` | Evaluated complaints the model flags that did not get relief ÷ all it flags (= 1 − precision). Same period and cutoff. Empty when the model flags no one (Model A above 55). |
+
 ## Good to Know
 
 - **Relief** means the complaint was closed with monetary or non-monetary relief. This also includes

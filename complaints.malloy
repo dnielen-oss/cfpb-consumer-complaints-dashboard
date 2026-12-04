@@ -209,7 +209,7 @@ source: complaints is complaints_table include {
     # label="Relief" number="#,##0"
     relief_count is count() { where: is_relief }
 
-    #" Relief rate: complaints closed with relief / finished complaints ("In progress" complaints are left out of the denominator, because they have no outcome yet)
+    #" Relief rate: complaints closed with relief (monetary, non-monetary, or the older 'Closed with relief' code) / finished complaints. "In progress" complaints are left out of the denominator, because they have no outcome yet.
     # label="Relief rate" percent
     pct_relief is relief_count / finished_count
 
@@ -217,7 +217,7 @@ source: complaints is complaints_table include {
     # label="Money back" number="#,##0"
     monetary_count is count() { where: is_monetary }
 
-    #" Money-back rate: complaints closed with monetary relief / finished complaints
+    #" Money-back rate: complaints closed with monetary relief / finished complaints. "In progress" complaints are left out of the denominator.
     # label="Money back" percent
     pct_monetary is monetary_count / finished_count
 
@@ -232,7 +232,7 @@ source: complaints is complaints_table include {
     # label="Late / no response" number="#,##0"
     late_count is count() { where: is_late }
 
-    #" Late-response rate: complaints answered late or not at all / all complaints sent to the company. Describes companies only; it is never a model input.
+    #" Late-response rate: complaints the company answered late or not at all (the CFPB's timely_response = false) / all complaints sent to the company, "In progress" included. Descriptive only: it describes companies and is never a model input.
     # label="Late / no response" percent
     pct_late is late_count / complaint_count
 
@@ -266,19 +266,19 @@ source: complaints is complaints_table include {
     # label="Model B: flagged" number="#,##0"
     model_b_flagged is count() { where: is_evaluated and is_flagged_b }
 
-    #" Precision of Rule A: evaluated complaints Rule A flags as worth filing that got relief / all evaluated complaints Rule A flags. "When it says file, how often is it right?"
-    # label="Rule A precision" percent
+    #" Precision of Model A (the simple product rule, score_a): evaluated complaints (finished, received January 2025 to October 2026) Model A flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") that got relief / all evaluated complaints (finished, received January 2025 to October 2026) Model A flags. "When it says file, how often is it right?" Model A never scores above 55, so above a cutoff of 55 it flags no one and its precision is empty (null).
+    # label="Model A precision" percent
     model_a_precision is count() { where: is_evaluated and is_flagged_a and is_relief } / model_a_flagged
 
-    #" Precision of Model B: evaluated complaints Model B flags as worth filing that got relief / all evaluated complaints Model B flags. "When it says file, how often is it right?"
+    #" Precision of Model B (score_b): evaluated complaints (finished, received January 2025 to October 2026) Model B flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") that got relief / all evaluated complaints (finished, received January 2025 to October 2026) Model B flags. "When it says file, how often is it right?" Empty (null) when it flags no one.
     # label="Model B precision" percent
     model_b_precision is count() { where: is_evaluated and is_flagged_b and is_relief } / model_b_flagged
 
-    #" Recall of Rule A: evaluated complaints that got relief and that Rule A flagged / all evaluated complaints that got relief. "If I would have won, would it have told me to file?"
-    # label="Rule A recall" percent
+    #" Recall of Model A (the simple product rule): evaluated complaints (finished, received January 2025 to October 2026) that got relief and that Model A flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") / all evaluated complaints (finished, received January 2025 to October 2026) that got relief. "If I would have won, would it have told me to file?" 0% above a cutoff of 55, where Model A flags no one.
+    # label="Model A recall" percent
     model_a_recall is count() { where: is_evaluated and is_flagged_a and is_relief } / count() { where: is_evaluated and is_relief }
 
-    #" Recall of Model B: evaluated complaints that got relief and that Model B flagged / all evaluated complaints that got relief. "If I would have won, would it have told me to file?"
+    #" Recall of Model B: evaluated complaints (finished, received January 2025 to October 2026) that got relief and that Model B flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") / all evaluated complaints (finished, received January 2025 to October 2026) that got relief. "If I would have won, would it have told me to file?"
     # label="Model B recall" percent
     model_b_recall is count() { where: is_evaluated and is_flagged_b and is_relief } / count() { where: is_evaluated and is_relief }
 
@@ -290,19 +290,19 @@ source: complaints is complaints_table include {
     # label="Model B F1" number="0.00"
     model_b_f1 is 2 * model_b_precision * model_b_recall / (model_b_precision + model_b_recall)
 
-    #" Lift of Rule A: Rule A's precision / the base relief rate of the same complaints. 1.0 = no better than guessing.
-    # label="Rule A lift" number="0.00x"
+    #" Lift of Model A: model_a_precision / eval_relief_rate, the relief rate of the same evaluated complaints (same menus, January 2025 to October 2026). 1.0 = no better than guessing. Empty (null) above a cutoff of 55, where Model A flags no one.
+    # label="Model A lift" number="0.00x"
     model_a_lift is model_a_precision / eval_relief_rate
 
-    #" Lift of Model B: Model B's precision / the base relief rate of the same complaints. 1.0 = no better than guessing.
+    #" Lift of Model B: model_b_precision / eval_relief_rate, the relief rate of the same evaluated complaints (same menus, January 2025 to October 2026). 1.0 = no better than guessing. Empty (null) when Model B flags no one.
     # label="Model B lift" number="0.00x"
     model_b_lift is model_b_precision / eval_relief_rate
 
-    #" False hope from Rule A: evaluated complaints Rule A flagged as worth filing that did NOT get relief / all it flagged (= 1 - precision)
-    # label="Rule A false hope" percent
+    #" False hope from Model A: evaluated complaints (finished, received January 2025 to October 2026) Model A flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") that did NOT get relief / all it flags (= 1 - model_a_precision). Empty (null) above a cutoff of 55, where Model A flags no one.
+    # label="Model A false hope" percent
     model_a_false_hope_rate is 1 - model_a_precision
 
-    #" False hope from Model B: evaluated complaints Model B flagged as worth filing that did NOT get relief / all it flagged (= 1 - precision)
+    #" False hope from Model B: evaluated complaints (finished, received January 2025 to October 2026) Model B flags at the cutoff ($CUTOFF, default 50: a score of 50 or higher counts as "worth filing") that did NOT get relief / all it flags (= 1 - model_b_precision). Empty (null) when Model B flags no one.
     # label="Model B false hope" percent
     model_b_false_hope_rate is 1 - model_b_precision
 
