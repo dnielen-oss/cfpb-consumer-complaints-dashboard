@@ -92,6 +92,7 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 .cf-card.wide { grid-column: 1 / -1; }
 .cf-card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; color: ${C.text}; }
 .cf-sub { margin: 0 0 12px; font-size: 13px; color: ${C.sub}; line-height: 1.45; }
+.cf-nline { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
 .cf-note { margin: 10px 0 0; font-size: 12px; color: ${C.sub}; line-height: 1.45; }
 .cf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
 .cf-kpi .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: ${C.sub}; }
@@ -269,6 +270,19 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
   );
 }
 
+// ── Labels for chart titles ──────────────────────────────────────────
+// The period the Years received menu covers: "2020–2026", or the whole data set.
+export function usePeriod() {
+  const { value } = useGiven("YEAR_RANGE");
+  const nums = String(value || "").match(/\d{4}/g);
+  if (!nums) return "Dec 2011 – Nov 2026";
+  return nums.length > 1 && nums[0] !== nums[1] ? `${nums[0]}–${nums[1]}` : nums[0];
+}
+// "Credit Reporting" -> "Credit reporting" (for category names at the start of a sentence-style title)
+export const sentence = (t) => (t ? t.charAt(0) + t.slice(1).toLowerCase() : t);
+// The n line under a chart.
+export const nLine = (n, period, what = "complaints") => `n = ${Math.round(Number(n) || 0).toLocaleString("en-US")} ${what}, ${period}`;
+
 // ── Menu values ──────────────────────────────────────────────────────
 // The values picked in a menu (a filter given holds a filter expression, e.g. "WA" or "A, B").
 export function usePicked(name) {
@@ -332,12 +346,15 @@ export function useRows(query, givens) {
 }
 
 // ── Cards ────────────────────────────────────────────────────────────
-export function Card({ title, sub, note, wide, loading, children }) {
+// title: the takeaway (an action title); sub: what the chart measures, as a small plain label;
+// nline: the "n = ..." line under the chart; note: caveats.
+export function Card({ title, sub, note, nline, wide, loading, children }) {
   return (
     <section className={"cf-card" + (wide ? " wide" : "") + (loading ? " cf-loading" : "")}>
       {title && <h3>{title}</h3>}
       {sub && <p className="cf-sub">{sub}</p>}
       {children}
+      {nline && <p className="cf-nline">{nline}</p>}
       {note && <p className="cf-note">{note}</p>}
     </section>
   );

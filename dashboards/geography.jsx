@@ -1,7 +1,16 @@
 // Page 4: Geography. Queries: geography.malloy. Population: ../population.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, usePicked, hBars, withFill, titleCase,
-  frame, readoutLayers, refLayers, C } from "./shared/ui.jsx";
+  frame, readoutLayers, refLayers, C, usePeriod, nLine } from "./shared/ui.jsx";
+
+const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
+const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+// Rank of the picked state (1 = highest) on a field, or null.
+function rankOf(rows, picked, key) {
+  const me = picked && rows.find((r) => r.state === picked);
+  if (!me || me[key] == null) return null;
+  return { name: me.state_name || me.state, rank: rows.filter((r) => r[key] > me[key]).length + 1, of: rows.length };
+}
 
 const RELIEF_GREEN = "#1B7F5B";
 
@@ -49,6 +58,8 @@ export default function Dashboard({ givens }) {
   const sumC = rows.reduce((t, r) => t + r.complaint_count, 0);
   const overall = sumC ? rows.reduce((t, r) => t + r.pct_relief * r.complaint_count, 0) / sumC : 0;
   const height = Math.max(200, rows.length * 15);
+  const period = usePeriod();
+  const one = picked.length === 1 ? picked[0] : null;
 
   const perResidentSpec = hBars({
     category: "state", value: "per_100k", valueTitle: "Complaints per 100,000 residents", valueFormat: "short",
@@ -64,28 +75,49 @@ export default function Dashboard({ givens }) {
   const domain = [lo < 0.2 ? Math.floor((lo - 0.005) * 20) / 20 : 0.2,      // 20%, or lower in 5% steps if a state is below it
                   hi > 0.45 ? Math.ceil((hi + 0.005) * 20) / 20 : 0.45];   // 45%, or higher if a state is above it
 
+  const perTop = [...rows].sort((a, b) => b.per_100k - a.per_100k)[0];
+  const perRank = rankOf(rows, one, "per_100k");
+  const perTitle = perRank ? `${perRank.name} ranks ${ordinal(perRank.rank)} of ${perRank.of} in complaints per resident`
+    : perTop ? `${perTop.state_name || perTop.state} files the most complaints per resident` : "Complaints per resident";
+  const reliefRank = rankOf(rows, one, "pct_relief");
+  const reliefTitle = reliefRank ? `${reliefRank.name} ranks ${ordinal(reliefRank.rank)} of ${reliefRank.of} for relief`
+    : rates.length > 1 ? `Relief ranges from ${pct0(lo)} to ${pct0(hi)} across states` : "Relief rate by state";
+
   const topRows = tops.rows.map((r) => {
     const t = (r.top_company && r.top_company[0]) || {};
     return { state: r.state, company: t.company, company_count: t.complaint_count, other_count: r.complaint_count,
              share: r.complaint_count ? t.complaint_count / r.complaint_count : null };
   });
 
+  const leads = {};
+  const places = new Set(rows.map((r) => r.state));        // the 50 states, DC and Puerto Rico
+  const inPlaces = topRows.filter((r) => places.has(r.state));
+  for (const r of inPlaces) if (r.company) leads[r.company] = (leads[r.company] || 0) + 1;
+  const leader = Object.keys(leads).sort((a, b) => leads[b] - leads[a])[0];
+  const topTitle = leader ? `${titleCase(leader)} leads in ${leads[leader]} states, more than any other company`
+    : "Top company per state, after the bureaus";
+
   return (
     <PageShell current="geography" title="Geography"
       intro="Where complaints come from once you account for population, where consumers get relief most often, and which company leads each state once the three credit bureaus are set aside. These charts ignore the State menu so every state stays on them; the state you pick is highlighted.">
       <div className="cf-grid">
-        <Card title="Complaints per 100,000 Residents" loading={states.loading} note={POP_SOURCE}
-              sub="All complaints in the menu choices, divided by the state's 2024 population. Hover a bar for the counts.">
+        <Card title={perTitle} loading={states.loading} note={POP_SOURCE}
+              sub={`Complaints per 100,000 residents (2024 population), ${period}`}
+              nline={nLine(sumC, period, "complaints in 50 states, DC and Puerto Rico")}>
           <ErrorNote error={states.error} />
           <Chart spec={perResidentSpec} rows={rows} />
         </Card>
-        <Card title="Relief Rate by State" loading={states.loading}
-              sub="Share of each state's complaints closed with monetary or non-monetary relief. Green dots are above the all-states rate (dashed line), gray dots below; the state you pick is the large orange dot.">
+        <Card title={reliefTitle} loading={states.loading}
+              sub={`Relief rate by state, ${period}`}
+              nline={nLine(sumC, period, "complaints in 50 states, DC and Puerto Rico")}
+              note="Relief = money back or a fix, out of finished complaints. Green dots are above the all-states rate (dashed line), gray dots below; the state you pick is the large orange dot.">
           <ErrorNote error={states.error} />
           <Chart spec={reliefDotSpec(height, domain)} rows={dotRows} />
         </Card>
-        <Card wide title="Top Company per State, Leaving Out the Three Credit Bureaus" loading={tops.loading}
-              sub="Equifax, Experian and TransUnion lead almost everywhere, so they are set aside to show who comes next. Share = that company's part of the state's other complaints.">
+        <Card wide title={topTitle} loading={tops.loading}
+              sub={`Top company per state, leaving out the three credit bureaus, ${period}`}
+              nline={nLine(topRows.reduce((t, r) => t + (r.other_count || 0), 0), period, "complaints not about a credit bureau")}
+              note="Equifax, Experian and TransUnion lead almost everywhere, so they are set aside to show who comes next. Share = that company's part of the state's other complaints.">
           <ErrorNote error={tops.error} />
           <DataTable sortable initialSort={{ key: "other_count", dir: "desc" }} rows={topRows} pickedKey="state" picked={picked}
             columns={[["state", "State", "text"], ["company", "Top company (not a credit bureau)", "company"], ["company_count", "Its complaints", "int"],

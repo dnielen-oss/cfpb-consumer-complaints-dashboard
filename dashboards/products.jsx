@@ -1,7 +1,17 @@
 // Page 3: Products & issues. Queries: products.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { Given, useGiven, filters } from "@malloyyo/dashboard";
-import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, hBars } from "./shared/ui.jsx";
+import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, hBars, usePeriod, nLine } from "./shared/ui.jsx";
+
+const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
+// Long CFPB names are cut at the first comma or " or " for titles ("Credit reporting or other
+// personal consumer reports" -> "Credit reporting"); tables and hover cards keep the full name.
+function short(name) {
+  const s = String(name || "");
+  if (s.length <= 40) return s;
+  const cut = s.search(/,| or /);
+  return cut > 0 ? s.slice(0, cut) : s;
+}
 
 // Drill-down levels: each one is a query in products.malloy and a menu value (given) kept in the URL.
 const LEVELS = [
@@ -24,13 +34,20 @@ function Drill({ givens }) {
   const data = useRows(level.query, givens);
   const total = data.rows.reduce((t, r) => t + r.complaint_count, 0) || 1;
   const rows = data.rows.map((r) => ({ ...r, _share: r.complaint_count / total }));
+  const period = usePeriod();
+  const top = data.rows[0];
+  const title = !top ? "Complaints by " + level.label.toLowerCase()
+    : depth === 0 && top.complaint_count / total >= 0.5 ? `${short(top[level.key])} makes up ${pct0(top.complaint_count / total)} of complaints`
+    : `${short(top[level.key])} leads with ${pct0(top.complaint_count / total)} of these complaints`;
   // Going up clears the deeper levels; clicking a row goes one level down.
   const goTo = (d) => { for (let i = d; i < 3; i++) g[i].set(""); };
   const pick = (row) => { if (depth < 3) g[depth].set(filters.oneOf(row[level.key])); };
   return (
-    <Card wide title="Drill Down: Product → Sub-Product → Issue → Sub-Issue" loading={data.loading}
-          note={'The CFPB renamed its products and issues over time, so similar names are older and newer labels for the same thing: for example "Credit reporting" (Oct 2012 – Apr 2017), "Credit reporting, credit repair services, or other personal consumer reports" (Apr 2017 – Aug 2023) and "Credit reporting or other personal consumer reports" (since Aug 2023).'}
-          sub={depth < 3 ? `Click a row to see its ${LEVELS[depth + 1].label.toLowerCase()}s. Click a step in the path to go back up.` : "The deepest level. Click a step in the path to go back up."}>
+    <Card wide title={title} loading={data.loading}
+          sub={`Complaints by ${level.label.toLowerCase()}${depth ? " in " + path[depth - 1] : ""}, ${period}`}
+          nline={nLine(data.rows.reduce((t, r) => t + r.complaint_count, 0), period, depth ? `complaints in these ${data.rows.length} rows` : "complaints")}
+          note={(depth < 3 ? `Click a row to see its ${LEVELS[depth + 1].label.toLowerCase()}s. Click a step in the path to go back up. ` : "The deepest level. Click a step in the path to go back up. ")
+            + 'The CFPB renamed its products and issues over time, so similar names are older and newer labels for the same thing: for example "Credit reporting" (Oct 2012 – Apr 2017), "Credit reporting, credit repair services, or other personal consumer reports" (Apr 2017 – Aug 2023) and "Credit reporting or other personal consumer reports" (since Aug 2023).'}>
       <div className="cf-crumbs">
         <button onClick={() => goTo(0)}>All products</button>
         {path.slice(0, depth).map((p, i) => (
@@ -54,14 +71,20 @@ const reliefSpec = hBars({
 
 export default function Dashboard({ givens }) {
   const relief = useRows("relief_by_issue", givens);
+  const period = usePeriod();
+  const rates = relief.rows.map((r) => r.pct_relief).filter((x) => x != null);
+  const reliefTitle = rates.length > 1 ? `Relief ranges from ${pct0(Math.min(...rates))} to ${pct0(Math.max(...rates))} across common issues`
+    : "Relief rate by issue";
   return (
     <PageShell current="products" title="Products & Issues"
       intro="What people complain about, from the broad product down to the specific sub-issue, and which issues end in relief most often. Credit reporting is so large that it can hide everything else: use the switch in the filter bar to leave it out."
       extraFilters={<Given name="EXCLUDE_CREDIT" />}>
       <div className="cf-grid">
         <Drill givens={givens} />
-        <Card wide title="Relief Rate for the 15 Most Common Issues" loading={relief.loading}
-              sub="Share of complaints closed with monetary or non-monetary relief. The dashed line is the relief rate of all complaints shown (same menus, and the product / sub-product picked in the drill-down, if any).">
+        <Card wide title={reliefTitle} loading={relief.loading}
+              sub={`Relief rate for the 15 most common issues, ${period}`}
+              nline={nLine(relief.rows.reduce((t, r) => t + r.complaint_count, 0), period, "complaints in these 15 issues")}
+              note="Relief = money back or a fix, out of finished complaints (still-open ones are left out). The dashed line is the relief rate of all complaints shown (same menus, and the product / sub-product picked in the drill-down, if any).">
           <ErrorNote error={relief.error} />
           <Chart spec={reliefSpec} rows={relief.rows.map((r) => ({ ...r, _fill: "#5B6B82" }))} />
         </Card>
