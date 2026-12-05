@@ -1,7 +1,7 @@
 // Shared by all seven pages: colors, CSS, chart theme, page frame (header, page tabs,
 // sticky filter bar), number formats, and the cards/tables/charts every page uses.
 // Each page's .malloy file owns its queries; its .jsx only lays them out with these pieces.
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { Controls, Given, Select, VegaChart, useQuery, useGiven, useOptions, filters } from "@malloyyo/dashboard";
 
 // ── Colors ───────────────────────────────────────────────────────────
@@ -103,6 +103,11 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 .cf-sub { margin: 0 0 12px; font-size: 13px; color: ${C.sub}; line-height: 1.45; }
 .cf-nline { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
 .cf-note { margin: 10px 0 0; font-size: 12px; color: ${C.sub}; line-height: 1.45; }
+/* The floating hover card: same look as the cards on Should I File? and Model Evaluation. */
+.cf-hover { position: absolute; z-index: 20; background: #fff; border: 1px solid ${C.border}; border-radius: 8px; box-shadow: 0 4px 14px rgba(11,37,69,.15);
+  padding: 10px 12px; font-size: 13px; line-height: 1.5; color: ${C.text}; pointer-events: none; width: max-content; max-width: 300px; }
+.cf-hover b { font-size: 14px; }
+.cf-hover .muted { color: ${C.sub}; }
 .cf-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; }
 .cf-kpi .label { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: ${C.sub}; }
 .cf-kpi .value { font-size: 28px; font-weight: 700; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
@@ -303,6 +308,8 @@ export function usePicked(name) {
 // ── Formats ──────────────────────────────────────────────────────────
 export const fmtInt = (n) => (n == null ? "–" : Math.round(Number(n)).toLocaleString("en-US"));
 export const fmtPct = (n) => (n == null || isNaN(n) ? "–" : (Number(n) * 100).toFixed(1) + "%");
+// A gap between two shares in percentage points: "+5.3 pts", "−2.0 pts".
+export const fmtPts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Math.abs(x * 100).toFixed(1) + " pts");
 export function fmtShort(n) {
   if (n == null || isNaN(n)) return "–";
   const v = Math.abs(n), s = n < 0 ? "-" : "";
@@ -498,8 +505,8 @@ export const readoutLayers = (param, limit) => [
   },
 ];
 // Fixed size + fixed padding: charts never resize themselves (no flashing, no zooming).
-export const frame = (width, height, left, bottom = 46) => ({
-  width, height, config: vegaConfig, autosize: { type: "none" }, padding: { left, top: 46, right: 16, bottom },
+export const frame = (width, height, left, bottom = 46, top = 46) => ({
+  width, height, config: vegaConfig, autosize: { type: "none" }, padding: { left, top, right: 16, bottom },
 });
 
 // Adds the fill color for one-measure bars: neutral, or accent/gray while one is picked.
@@ -553,4 +560,67 @@ export function hBars({ category, value, valueTitle, valueFormat = AXIS_SHORT, r
 // A chart fed with rows the page already has (so it can add colors, title-case names, ...).
 export function Chart({ spec, rows }) {
   return <VegaChart spec={spec} data={rows} />;
+}
+
+// ── Floating hover card ───────────────────────────────────────────────────────
+// Card text is a list of lines. The first line is the title (bold). Inside a line, **x** is bold;
+// a line starting with "~" is muted (small print such as n).
+function cardLine(line, i) {
+  const muted = line.startsWith("~");
+  const text = muted ? line.slice(1) : line;
+  const parts = text.split("**").map((t, k) => (k % 2 ? <b key={k}>{t}</b> : <React.Fragment key={k}>{t}</React.Fragment>));
+  return <div key={i} className={muted ? "muted" : undefined}>{i === 0 ? <b>{text}</b> : parts}</div>;
+}
+// x, y: the pointer inside the chart box; width, height: the box size. The card flips left near
+// the right edge, and above the pointer near the bottom (so it stays over the chart).
+export function HoverCard({ lines, x, y, width, height = 10000 }) {
+  if (!lines || !lines.length) return null;
+  const flip = x + 330 > width;
+  const up = y + 30 + lines.length * 21 > height && y > lines.length * 21 + 30;
+  return (
+    <div className="cf-hover" style={{ ...(up ? { bottom: height - y + 14 } : { top: y + 14 }),
+      ...(flip ? { right: Math.max(0, width - x + 14) } : { left: x + 14 }) }}>
+      {lines.map(cardLine)}
+    </div>
+  );
+}
+
+// For Vega-Lite charts: an invisible text mark that holds the hovered datum's card text (field
+// "card", lines split by "|"). CardChart reads it from the drawn SVG and shows it in a HoverCard
+// next to the pointer, so Vega charts get the same card as the React ones.
+export const cardLayer = (param) => ({
+  name: "card",
+  transform: [{ filter: { param, empty: false } }, { filter: "datum.card != null && datum.card != ''" }],
+  mark: { type: "text", opacity: 0, lineBreak: "|" },
+  encoding: { x: { value: 0 }, y: { value: 0 }, text: { field: "card" } },
+});
+
+export function CardChart({ spec, rows }) {
+  const box = useRef(null);
+  const [lines, setLines] = useState(null);
+  const [pos, setPos] = useState({ x: 0, y: 0 });
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return undefined;
+    const read = () => {
+      const t = el.querySelector("g.card_marks text");
+      if (!t) { setLines(null); return; }
+      const spans = t.querySelectorAll("tspan");
+      const ls = spans.length ? [...spans].map((s) => s.textContent) : t.textContent.split("|");
+      setLines(ls.filter((l) => l !== ""));
+    };
+    const obs = new MutationObserver(read);
+    obs.observe(el, { childList: true, subtree: true, characterData: true });
+    return () => obs.disconnect();
+  }, []);
+  const move = (e) => {
+    const r = box.current.getBoundingClientRect();
+    setPos({ x: e.clientX - r.left, y: e.clientY - r.top });
+  };
+  return (
+    <div ref={box} style={{ position: "relative" }} onMouseMove={move} onMouseLeave={() => setLines(null)}>
+      <VegaChart spec={spec} data={rows} />
+      <HoverCard lines={lines} x={pos.x} y={pos.y} width={box.current ? box.current.clientWidth : 1000} height={box.current ? box.current.clientHeight : 10000} />
+    </div>
+  );
 }

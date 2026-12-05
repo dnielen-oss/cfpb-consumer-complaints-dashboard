@@ -1,7 +1,13 @@
 // Page 2: Companies. Queries: companies.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, usePicked, hBars, frame, readoutLayers,
-  productScale, C, titleCase, fmtShort, fmtPct, monthLabel, shortAxis, withFill, usePeriod, nLine } from "./shared/ui.jsx";
+  productScale, outcomeScale, C, titleCase, fmtShort, fmtPct, fmtPts, fmtInt, monthLabel, shortAxis, withFill, usePeriod, nLine,
+  CardChart, cardLayer } from "./shared/ui.jsx";
+import { ReactBars } from "./shared/reactbars.jsx";
+
+const OUTCOME_COLOR = Object.fromEntries(outcomeScale.domain.map((o, i) => [o, outcomeScale.range[i]]));
+const SHARE_TICKS = [0, 0.25, 0.5, 0.75, 1];
+const pctTick = (t) => `${Math.round(t * 100)}%`;
 
 const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
 const sum = (rows, key = "complaint_count") => rows.reduce((t, r) => t + (r[key] || 0), 0);
@@ -87,8 +93,7 @@ const PLACEHOLDER_NOTE =
 // name next to it, and all other dots fade to light gray - the same highlighting as on Geography.
 function scatterSpec(picking) {
   return {
-    ...frame(1060, 380, 70, picking ? 46 : 80),
-    transform: [{ calculate: "datum.name + ': ' + format(datum.complaint_count, ',') + ' complaints|' + format(datum.pct_relief, '.1%') + ' got relief · ' + format(datum.pct_late, '.1%') + ' late or no response · mainly ' + datum.product_group", as: "readout" }],
+    ...frame(1060, 380, 70, picking ? 46 : 80, 12),
     layer: [
       {
         params: [{ name: "hover", select: { type: "point", on: "pointerover", clear: "pointerout", nearest: true, fields: ["company"] } }],
@@ -110,7 +115,7 @@ function scatterSpec(picking) {
         mark: { type: "text", align: "left", dx: 12, fontSize: 13, fontWeight: 700, color: C.text },
         encoding: { x: { field: "complaint_count", type: "quantitative" }, y: { field: "pct_relief", type: "quantitative" }, text: { field: "name" } },
       },
-      ...readoutLayers("hover", 1000),
+      cardLayer("hover"),
     ],
   };
 }
@@ -124,19 +129,19 @@ function CompanyDetail({ givens, name }) {
   const total = outcomes.rows.reduce((t, r) => t + r.complaint_count, 0) || 1;
   const withShare = (rows) => rows.map((r) => ({ ...r, _label: OUTCOME_WORDS[r.outcome_group] || r.outcome_group, _share: r.complaint_count / total }));
   const pubTotal = pub.rows.reduce((t, r) => t + r.complaint_count, 0) || 1;
-  const outcomeSpec = hBars({
-    category: "_label", value: "_share", valueTitle: "Share of the company's complaints", valueFormat: ".0%",
-    color: "outcome", width: 330, height: 200, labelSpace: 170, size: 18,
-    readout: "datum._label + ': ' + format(datum._share, '.1%') + '|' + format(datum.complaint_count, ',') + ' complaints'",
+  // React bars with the hover card: share of this company's complaints, and the count behind it.
+  const outcomeBars = [...outcomes.rows].sort((a, b) => b.complaint_count - a.complaint_count).map((r) => {
+    const label = OUTCOME_WORDS[r.outcome_group] || r.outcome_group;
+    return { key: r.outcome_group, label, value: r.complaint_count / total, color: OUTCOME_COLOR[r.outcome_group],
+      valueLabel: fmtPct(r.complaint_count / total),
+      card: [label, `**${fmtPct(r.complaint_count / total)}** of its complaints`, `~${fmtInt(r.complaint_count)} of ${fmtInt(total)} complaints`] };
   });
-  const pubSpec = hBars({
-    category: "public_response_label", value: "_share", valueTitle: "Share of the company's complaints", valueFormat: ".0%",
-    width: 250, height: 200, labelSpace: 250, size: 16, labelLimit: 240,
-    readout: "format(datum._share, '.1%') + ' (' + format(datum.complaint_count, ',') + ')|' + datum.public_response_label",
-  });
+  const pubBars = [...pub.rows].sort((a, b) => b.complaint_count - a.complaint_count).map((r) => ({
+    key: r.public_response_label, label: r.public_response_label, value: r.complaint_count / pubTotal, color: C.neutral,
+    valueLabel: fmtPct(r.complaint_count / pubTotal),
+    card: [r.public_response_label, `**${fmtPct(r.complaint_count / pubTotal)}** of its complaints`, `~${fmtInt(r.complaint_count)} of ${fmtInt(pubTotal)} complaints`] }));
   const monthSpec = {
-    ...frame(1060, 200, 64),
-    transform: [{ calculate: "timeFormat(datum.received_month, '%b %Y') + ': ' + format(datum.complaint_count, ',') + ' complaints'", as: "readout" }],
+    ...frame(1060, 200, 64, 46, 12),
     encoding: { x: { field: "received_month", type: "temporal", title: null, axis: { format: "%Y", grid: false, tickCount: "year" } } },
     layer: [
       { mark: { type: "line", color: C.accent, strokeWidth: 2 }, encoding: { y: { field: "complaint_count", type: "quantitative", title: "Complaints per month", axis: shortAxis() } } },
@@ -146,7 +151,7 @@ function CompanyDetail({ givens, name }) {
         encoding: { y: { field: "complaint_count", type: "quantitative" }, size: { condition: { param: "hover", empty: false, value: 90 }, value: 0 } },
       },
       { transform: [{ filter: { param: "hover", empty: false } }], mark: { type: "rule", color: C.ref, strokeDash: [3, 3] } },
-      ...readoutLayers("hover", 1000),
+      cardLayer("hover"),
     ],
   };
   return (
@@ -158,20 +163,27 @@ function CompanyDetail({ givens, name }) {
               nline={nLine(total, period)}
               note="Green = the consumer got relief (money back or a fix); red = it never answered on time. Still open = no answer yet.">
           <ErrorNote error={outcomes.error} />
-          <Chart spec={outcomeSpec} rows={withShare(outcomes.rows)} />
+          <ReactBars rows={outcomeBars} max={1} ticks={SHARE_TICKS} tickFormat={pctTick} axisTitle="Share of its complaints"
+            labelWidth={150} rowHeight={30} barHeight={18} />
         </Card>
         <Card title={publicTitle(pub.rows)} loading={pub.loading}
               sub={`Share of its complaints by public response, ${period}`}
               nline={nLine(pubTotal, period)}>
           <ErrorNote error={pub.error} />
-          <Chart spec={pubSpec} rows={pub.rows.map((r) => ({ ...r, _share: r.complaint_count / pubTotal, _fill: C.neutral }))} />
+          <ReactBars rows={pubBars} max={1} ticks={SHARE_TICKS} tickFormat={pctTick} axisTitle="Share of its complaints"
+            labelWidth={230} rowHeight={30} barHeight={18} />
         </Card>
         <Card wide title={monthlyTitle(monthly.rows)} loading={monthly.loading}
               sub={`Its complaints per month, ${period}`}
               nline={nLine(sum(monthly.rows), period, "complaints in complete months")}
               note="November 2026 is left out: only its first two weeks are in the data.">
           <ErrorNote error={monthly.error} />
-          <Chart spec={monthSpec} rows={monthly.rows} />
+          <CardChart spec={monthSpec} rows={monthly.rows.map((r, i, all) => {
+            const before = all.find((q) => { const a = new Date(q.received_month), b = new Date(r.received_month);
+              return a.getUTCFullYear() === b.getUTCFullYear() - 1 && a.getUTCMonth() === b.getUTCMonth(); });
+            return { ...r, card: [monthLabel(r.received_month), `**${fmtInt(r.complaint_count)}** complaints`,
+              ...(before && before.complaint_count ? [`~${fmtPct(r.complaint_count / before.complaint_count - 1).replace(/^(?!-)/, "+")} vs. ${monthLabel(before.received_month)}`] : [])].join("|") };
+          })} />
         </Card>
         <Card wide title={issueTitle(issues.rows, total)} loading={issues.loading}
               sub={`Its 10 most common issues, ${period}`}
@@ -196,6 +208,9 @@ export default function Dashboard({ givens }) {
     "company", picked);
   const pickedName = picked.length === 1 ? titleCase(picked[0]) : null;
   const period = usePeriod();
+  // Median relief rate of the companies on the scatter, for the gap in its hover card.
+  const sortedRelief = scatter.rows.map((r) => r.pct_relief).filter((x) => x != null).sort((a, b) => a - b);
+  const medianRelief = sortedRelief.length ? sortedRelief[Math.floor(sortedRelief.length / 2)] : 0;
   return (
     <PageShell current="companies" title="Companies"
       intro="Which companies draw the most complaints, how often their customers get relief, and who answers late. Pick a company in the Company menu to highlight it here and see its own breakdown below.">
@@ -208,7 +223,10 @@ export default function Dashboard({ givens }) {
                 : "Each dot is one company; complaints are on a log scale so small and huge companies both fit. Color = the product category most of its complaints are about. ")
                 + "Relief = money back or a fix, out of finished complaints. " + PLACEHOLDER_NOTE}>
           <ErrorNote error={scatter.error} />
-          <Chart spec={scatterSpec(picked.length > 0)} rows={scatterRows} />
+          <CardChart spec={scatterSpec(picked.length > 0)} rows={scatterRows.map((r) => ({ ...r, card: [r.name,
+            `**${fmtInt(r.complaint_count)}** complaints`,
+            `**${fmtPct(r.pct_relief)}** got relief (${fmtPts(r.pct_relief - medianRelief)} vs. ${fmtPct(medianRelief)} median)`,
+            `**${fmtPct(r.pct_late)}** late or no response`, `~Mainly ${r.product_group}`].join("|") }))} />
         </Card>
         <Card wide title={topTitle(top.rows)} loading={top.loading}
               sub={`The 50 companies with the most complaints, ${period}`}

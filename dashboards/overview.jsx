@@ -1,7 +1,9 @@
 // Page 1: Overview. Queries: overview.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { PageShell, Card, Kpi, ErrorNote, Chart, useRows, hBars, frame, readoutLayers,
-  productScale, PRODUCTS, C, fmtShort, fmtPct, monthLabel, shortAxis, usePeriod, sentence, nLine } from "./shared/ui.jsx";
+  productScale, PRODUCTS, C, fmtShort, fmtPct, fmtPts, monthLabel, shortAxis, usePeriod, sentence, nLine,
+  CardChart, cardLayer } from "./shared/ui.jsx";
+import { ReactBars, niceTicks } from "./shared/reactbars.jsx";
 
 // Last 12 complete months vs the 12 before, within the menu choices.
 function compare(months, fn) {
@@ -73,15 +75,15 @@ function monthlyRows(rows) {
   const out = [];
   for (const [k, list] of byMonth) {
     const total = list.reduce((t, r) => t + r.complaint_count, 0);
-    const top = [...list].sort((a, b) => b.complaint_count - a.complaint_count).slice(0, 3)
-      .map((r) => `${r.product_group} ${fmtPct(r.complaint_count / total)}`).join(" · ");
+    const parts = [...list].sort((a, b) => b.complaint_count - a.complaint_count)
+      .map((r) => `${r.product_group}: **${fmtShort(r.complaint_count)}** (${Math.round((r.complaint_count / total) * 100)}%)`);
     list.forEach((r, i) => out.push({ ...r, _order: PRODUCTS.indexOf(r.product_group), _total: total,
-      readout: i === 0 ? `${monthLabel(k)}: ${fmtShort(total)} complaints|${top}` : "" }));
+      card: i === 0 ? [monthLabel(k), `**${fmtShort(total)}** complaints`, ...parts].join("|") : "" }));
   }
   return out;
 }
 const monthlySpec = {
-  ...frame(1070, 260, 64, 76),
+  ...frame(1070, 260, 64, 76, 12),
   layer: [
     {
       mark: { type: "area", interpolate: "monotone" },
@@ -98,28 +100,27 @@ const monthlySpec = {
       encoding: { x: { field: "received_month", type: "temporal" }, y: { field: "_total", type: "quantitative" } },
     },
     {
-      transform: [{ filter: { param: "hover", empty: false } }, { filter: "datum._order == 0 || datum.readout != ''" }],
+      transform: [{ filter: { param: "hover", empty: false } }, { filter: "datum.card != ''" }],
       mark: { type: "rule", color: C.ref, strokeDash: [3, 3] },
       encoding: { x: { field: "received_month", type: "temporal" } },
     },
-    ...readoutLayers("hover", 1000),
+    cardLayer("hover"),
   ],
 };
 
-// Product mix: full card width (same 1150px as the monthly chart above: 170 + 964 + 16), with
-// "15.7M · 82%" at the end of each bar. The scale runs 15% past the longest bar to leave room for it.
-function productSpec(rows) {
-  const max = Math.max(1, ...rows.map((r) => r.complaint_count));
-  const spec = hBars({
-    category: "product_group", value: "complaint_count", valueTitle: "Complaints", color: "product",
-    width: 964, height: 210, labelSpace: 170, size: 24, domain: [0, max * 1.15],
-    readout: "datum.product_group + ': ' + format(datum.complaint_count, ',') + ' complaints|' + format(datum.pct_relief, '.1%') + ' got relief · ' + format(datum.pct_timely, '.1%') + ' answered on time'",
-  });
-  spec.layer.splice(1, 0, {
-    mark: { type: "text", align: "left", baseline: "middle", dx: 6, fontSize: 13, fontWeight: 600, color: C.text },
-    encoding: { y: { field: "product_group", type: "nominal", sort: "-x" }, x: { field: "complaint_count", type: "quantitative" }, text: { field: "_label" } },
-  });
-  return spec;
+// Product mix as React bars: "15.8M · 82%" at the end of each bar, and a hover card with the
+// category's complaints, relief rate (and its gap from the overall rate) and on-time rate.
+const PRODUCT_COLOR = Object.fromEntries(productScale.domain.map((p, i) => [p, productScale.range[i]]));
+function productBars(rows, overallRelief) {
+  const total = rows.reduce((t, r) => t + r.complaint_count, 0) || 1;
+  const share = (n) => (n / total < 0.005 ? "<1" : Math.round((n / total) * 100)) + "%";
+  return [...rows].sort((a, b) => b.complaint_count - a.complaint_count).map((r) => ({
+    key: r.product_group, label: r.product_group, value: r.complaint_count, color: PRODUCT_COLOR[r.product_group],
+    valueLabel: `${fmtShort(r.complaint_count)} · ${share(r.complaint_count)}`,
+    card: [r.product_group, `**${fmtShort(r.complaint_count)}** complaints (${share(r.complaint_count)} of all)`,
+      `**${fmtPct(r.pct_relief)}** got relief${overallRelief != null ? ` (${fmtPts(r.pct_relief - overallRelief)} vs. ${fmtPct(overallRelief)} overall)` : ""}`,
+      `**${fmtPct(r.pct_timely)}** answered on time`, "~Relief = money back or a fix, out of finished complaints"],
+  }));
 }
 
 // Action title for the monthly chart: the first full calendar year in the menu's range vs. the last
@@ -157,6 +158,7 @@ function mixTitle(rows) {
 export default function Dashboard({ givens }) {
   const monthly = useRows("monthly_by_product", givens);
   const products = useRows("product_mix", givens);
+  const totals = useRows("overview", givens);           // the overall relief rate, for the gap in the hover card
   const period = usePeriod();
   const monthlyTotal = monthly.rows.reduce((t, r) => t + r.complaint_count, 0);
   const mixTotal = products.rows.reduce((t, r) => t + r.complaint_count, 0);
@@ -170,14 +172,15 @@ export default function Dashboard({ givens }) {
               nline={nLine(monthlyTotal, period, "complaints in complete months")}
               note="November 2026 is left out: the data only covers its first two weeks.">
           <ErrorNote error={monthly.error} />
-          <Chart spec={monthlySpec} rows={monthlyRows(monthly.rows)} />
+          <CardChart spec={monthlySpec} rows={monthlyRows(monthly.rows)} />
         </Card>
         <Card wide title={mixTitle(products.rows)} loading={products.loading}
-              sub={`Complaints by product category (the CFPB's product names merged into five), ${period}. Hover a bar for its relief and on-time rates.`}
+              sub={`Complaints by product category (the CFPB's product names merged into five), ${period}. Point at a bar for its relief and on-time rates.`}
               nline={nLine(mixTotal, period)}>
           <ErrorNote error={products.error} />
-          <Chart spec={productSpec(products.rows)} rows={products.rows.map((r) => ({ ...r,
-            _label: `${fmtShort(r.complaint_count)} · ${r.complaint_count / (mixTotal || 1) < 0.005 ? "<1" : Math.round((r.complaint_count / (mixTotal || 1)) * 100)}%` }))} />
+          <ReactBars rows={productBars(products.rows, (totals.rows[0] || {}).pct_relief)} rowHeight={42} barHeight={24}
+            max={Math.max(1, ...products.rows.map((r) => r.complaint_count)) * 1.15}
+            ticks={niceTicks(Math.max(1, ...products.rows.map((r) => r.complaint_count)) * 1.15)} tickFormat={fmtShort} axisTitle="Complaints" />
         </Card>
       </div>
     </PageShell>

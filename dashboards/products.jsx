@@ -1,7 +1,8 @@
 // Page 3: Products & issues. Queries: products.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { Given, useGiven, filters } from "@malloyyo/dashboard";
-import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, hBars, usePeriod, nLine } from "./shared/ui.jsx";
+import { PageShell, Card, ErrorNote, DataTable, useRows, usePeriod, nLine, fmtPct, fmtPts, fmtInt } from "./shared/ui.jsx";
+import { ReactBars, niceTicks } from "./shared/reactbars.jsx";
 
 const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
 // Long CFPB names are cut at the first comma or " or " for titles ("Credit reporting or other
@@ -72,12 +73,16 @@ function Drill({ givens }) {
   );
 }
 
-const reliefSpec = hBars({
-  category: "issue_label", value: "pct_relief", valueTitle: "Relief rate", valueFormat: ".0%",
-  // Wide label column so full issue names fit (the longest is about 80 characters).
-  width: 640, height: 420, labelSpace: 480, labelLimit: 470, size: 16, ref: "overall_relief", refLabel: "All these complaints:",
-  readout: "datum.issue_label + '|' + format(datum.pct_relief, '.1%') + ' got relief, out of ' + format(datum.complaint_count, ',') + ' complaints'",
-});
+// Relief rate for the 15 most common issues, as React bars with the hover card. overall_relief
+// (all(pct_relief) in the query) is the dashed line and the "vs." in the card.
+function reliefBars(rows) {
+  return [...rows].sort((a, b) => (b.pct_relief || 0) - (a.pct_relief || 0)).map((r) => ({
+    key: r.issue_label, label: r.issue_label, value: r.pct_relief, color: "#5B6B82", valueLabel: fmtPct(r.pct_relief),
+    card: [r.issue_label, `**${fmtPct(r.pct_relief)}** got relief`,
+      `**${fmtPts(r.pct_relief - r.overall_relief)}** vs. ${fmtPct(r.overall_relief)} for all these complaints`,
+      `~n = ${fmtInt(r.complaint_count)} complaints`],
+  }));
+}
 
 export default function Dashboard({ givens }) {
   const relief = useRows("relief_by_issue", givens);
@@ -96,7 +101,13 @@ export default function Dashboard({ givens }) {
               nline={nLine(relief.rows.reduce((t, r) => t + r.complaint_count, 0), period, "complaints in these 15 issues")}
               note="Relief = money back or a fix, out of finished complaints (still-open ones are left out). The dashed line is the relief rate of all complaints shown (same menus, and the product / sub-product picked in the drill-down, if any).">
           <ErrorNote error={relief.error} />
-          <Chart spec={reliefSpec} rows={relief.rows.map((r) => ({ ...r, _fill: "#5B6B82" }))} />
+          {relief.rows.length > 0 && (() => {
+            const top = Math.max(...relief.rows.map((r) => r.pct_relief || 0)) * 1.15;
+            const overall = relief.rows[0].overall_relief;
+            return <ReactBars rows={reliefBars(relief.rows)} max={top} ticks={niceTicks(top)} tickFormat={(t) => `${Math.round(t * 100)}%`}
+              axisTitle="Relief rate" refValue={overall} refLabel={`All these complaints: ${fmtPct(overall)}`}
+              labelWidth={470} rowHeight={30} barHeight={18} />;
+          })()}
         </Card>
       </div>
     </PageShell>

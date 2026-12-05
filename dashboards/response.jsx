@@ -1,6 +1,7 @@
 // Page 5: Response & resolution. Queries: response.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
-import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, hBars, frame, readoutLayers,
+import { ReactBars, niceTicks } from "./shared/reactbars.jsx";
+import { PageShell, Card, ErrorNote, DataTable, useRows, frame, CardChart, cardLayer, fmtPct, fmtPts, fmtInt,
   outcomeScale, OUTCOMES, C, usePeriod, nLine } from "./shared/ui.jsx";
 
 const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
@@ -49,22 +50,34 @@ function groupTitle(rows) {
     : `Older consumers get relief and money back ${relief} often`;
 }
 
-const daysSpec = hBars({
-  category: "days_to_company_bucket", value: "share", valueTitle: "Share of complaints", valueFormat: ".0%",
-  width: 320, height: 170, labelSpace: 130, size: 20, sort: null,
-  readout: "datum.days_to_company_bucket + ': ' + format(datum.share, '.1%') + '|' + format(datum.complaint_count, ',') + ' complaints'",
-});
+// Plain words for the outcome codes, used in the hover card (the legend keeps the CFPB's codes).
+const OUTCOME_WORDS = {
+  "Monetary relief": "Money back", "Non-monetary relief": "A fix", "Relief (older code)": "Relief (older code)",
+  "Closed with explanation": "Explanation only", "In progress": "Still open", "Untimely / no response": "Late or no response",
+  "Other / older codes": "Other / older codes",
+};
+const SHARE_TICKS = [0, 0.25, 0.5, 0.75, 1];
+const pctTick = (t) => `${Math.round(t * 100)}%`;
 
-const channelSpec = hBars({
-  category: "channel_group", value: "pct_relief", valueTitle: "Relief rate", valueFormat: ".0%",
-  width: 320, height: 140, labelSpace: 130, size: 22, ref: "overall_relief", refLabel: "All channels:", domain: [0, 0.5],
-  readout: "datum.channel_group + ': ' + format(datum.pct_relief, '.1%') + ' got relief|out of ' + format(datum.complaint_count, ',') + ' complaints'",
-});
+// Days to the company: buckets in their own order (same day first), as React bars with the hover card.
+function dayBars(rows) {
+  const total = rows.reduce((t, r) => t + r.complaint_count, 0);
+  return rows.map((r) => ({ key: r.days_to_company_bucket, label: r.days_to_company_bucket, value: r.share, color: C.neutral,
+    valueLabel: fmtPct(r.share),
+    card: [r.days_to_company_bucket, `**${fmtPct(r.share)}** of complaints`, `~${fmtInt(r.complaint_count)} of ${fmtInt(total)} complaints`] }));
+}
+
+// Relief by filing channel, with overall_relief (all(pct_relief) in the query) as the dashed line.
+function channelBars(rows) {
+  return [...rows].sort((a, b) => (b.pct_relief || 0) - (a.pct_relief || 0)).map((r) => ({
+    key: r.channel_group, label: r.channel_group, value: r.pct_relief, color: C.neutral, valueLabel: fmtPct(r.pct_relief),
+    card: [r.channel_group, `**${fmtPct(r.pct_relief)}** got relief`, `**${fmtPts(r.pct_relief - r.overall_relief)}** vs. ${fmtPct(r.overall_relief)} for all channels`,
+      `~n = ${fmtInt(r.complaint_count)} complaints`] }));
+}
 
 // How complaints were closed, by year, as 100% stacked bars.
 const outcomeYearSpec = {
-  ...frame(1000, 280, 60, 96),
-  transform: [{ calculate: "datum.year_label + ' · ' + datum.outcome_group + ': ' + format(datum._share, '.1%') + '|' + format(datum.complaint_count, ',') + ' complaints'", as: "readout" }],
+  ...frame(1000, 280, 60, 96, 12),
   layer: [
     {
       params: [{ name: "hover", select: { type: "point", on: "pointerover", clear: "pointerout", fields: ["year_label", "outcome_group"] } }],
@@ -77,7 +90,7 @@ const outcomeYearSpec = {
         opacity: { condition: { param: "hover", empty: true, value: 1 }, value: 0.45 },
       },
     },
-    ...readoutLayers("hover", 1000),
+    cardLayer("hover"),
   ],
 };
 
@@ -93,6 +106,9 @@ export default function Dashboard({ givens }) {
   const outcomeRows = outcomes.rows.map((r) => ({
     ...r, year_label: r.received_year === 2026 ? "2026*" : String(r.received_year),
     _order: OUTCOMES.indexOf(r.outcome_group), _share: r.complaint_count / yearTotals[r.received_year],
+    card: [`${r.received_year === 2026 ? "2026 (to Nov 14)" : r.received_year} · ${OUTCOME_WORDS[r.outcome_group] || r.outcome_group}`,
+      `**${fmtPct(r.complaint_count / yearTotals[r.received_year])}** of the year's complaints`,
+      `~${fmtInt(r.complaint_count)} of ${fmtInt(yearTotals[r.received_year])} complaints`].join("|"),
   }));
 
   return (
@@ -103,21 +119,25 @@ export default function Dashboard({ givens }) {
               sub={`Days from the CFPB receiving a complaint to sending it on, ${period}`}
               nline={nLine(sum(days.rows), period)}>
           <ErrorNote error={days.error} />
-          <Chart spec={daysSpec} rows={days.rows.map((r) => ({ ...r, _fill: C.neutral }))} />
+          <ReactBars rows={dayBars(days.rows)} max={1} ticks={SHARE_TICKS} tickFormat={pctTick} axisTitle="Share of complaints"
+            labelWidth={130} rowHeight={34} barHeight={20} />
         </Card>
         <Card title={channelTitle(channels.rows)} loading={channels.loading}
               sub={`Relief rate by how the complaint was filed, ${period}`}
               nline={nLine(sum(channels.rows), period)}
               note="Relief = money back or a fix, out of finished complaints. The dashed line is all channels together.">
           <ErrorNote error={channels.error} />
-          <Chart spec={channelSpec} rows={channels.rows.map((r) => ({ ...r, _fill: C.neutral }))} />
+          {channels.rows.length > 0 && <ReactBars rows={channelBars(channels.rows)} max={Math.max(0.5, ...channels.rows.map((r) => (r.pct_relief || 0) * 1.15))}
+            ticks={niceTicks(Math.max(0.5, ...channels.rows.map((r) => (r.pct_relief || 0) * 1.15)))} tickFormat={pctTick}
+            axisTitle="Relief rate" refValue={channels.rows[0].overall_relief} refLabel={`All channels: ${fmtPct(channels.rows[0].overall_relief)}`}
+            labelWidth={130} rowHeight={40} barHeight={22} />}
         </Card>
         <Card wide title={outcomeTitle(outcomes.rows)} loading={outcomes.loading}
               sub={`How complaints were closed, share of each year's complaints, ${period}`}
               nline={nLine(sum(outcomes.rows), period)}
               note={`The title counts finished complaints only (still-open ones left out), full years 2012–2025. Greens = the consumer got relief (money back or a fix); gray = closed with an explanation only; amber = still open; red = the company never answered on time. *2026 runs through November 14, and many of its complaints are still "In progress". "Relief (older code)" is the CFPB's "Closed with relief" code, used until May 2012. "Other / older codes" = "Closed" and "Closed without relief" (used until 2017) plus 21 complaints with no code.`}>
           <ErrorNote error={outcomes.error} />
-          <Chart spec={outcomeYearSpec} rows={outcomeRows} />
+          <CardChart spec={outcomeYearSpec} rows={outcomeRows} />
         </Card>
         <Card wide title={groupTitle(groups.rows)} loading={groups.loading}
               sub={`Relief, money back, late answers and public replies by consumer group, ${period}`}

@@ -1,7 +1,8 @@
 // Page 4: Geography. Queries: geography.malloy. Population: ../population.malloy. Shared pieces: shared/ui.jsx.
 import React from "react";
 import { PageShell, Card, ErrorNote, Chart, DataTable, useRows, usePicked, hBars, withFill, titleCase,
-  frame, readoutLayers, refLayers, C, usePeriod, nLine } from "./shared/ui.jsx";
+  frame, refLayers, C, usePeriod, nLine, fmtPct, fmtPts, fmtInt, fmtShort, CardChart, cardLayer } from "./shared/ui.jsx";
+import { ReactBars, niceTicks } from "./shared/reactbars.jsx";
 
 const pct0 = (x) => `${Math.round((x || 0) * 100)}%`;
 const ordinal = (n) => n + (n % 100 >= 11 && n % 100 <= 13 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
@@ -19,11 +20,10 @@ const RELIEF_GREEN = "#1B7F5B";
 // a larger accent-colored dot. The axis widens only if a state falls outside 20-45%.
 function reliefDotSpec(height, domain) {
   return {
-    ...frame(420, height, 44, 66),
-    transform: [{ calculate: "datum.state_name + ': ' + format(datum.pct_relief, '.1%') + ' got relief|out of ' + format(datum.complaint_count, ',') + ' complaints'", as: "readout" }],
+    ...frame(420, height, 44, 66, 12),
     layer: [
       {
-        params: [{ name: "hover", select: { type: "point", on: "pointerover", clear: "pointerout", fields: ["state"] } }],
+        params: [{ name: "hover", select: { type: "point", on: "pointerover", clear: "pointerout", nearest: true, fields: ["state"] } }],
         mark: { type: "circle", cursor: "pointer", opacity: 1 },
         encoding: {
           y: { field: "state", type: "nominal", sort: "-x", title: null, axis: { grid: true, gridColor: "#F0F2F5", domain: false, ticks: false } },
@@ -36,7 +36,7 @@ function reliefDotSpec(height, domain) {
         },
       },
       ...refLayers("_overall", "All states:", height),
-      ...readoutLayers("hover", 420),
+      cardLayer("hover"),
     ],
   };
 }
@@ -61,14 +61,21 @@ export default function Dashboard({ givens }) {
   const period = usePeriod();
   const one = picked.length === 1 ? picked[0] : null;
 
-  const perResidentSpec = hBars({
-    category: "state", value: "per_100k", valueTitle: "Complaints per 100,000 residents", valueFormat: "short",
-    width: 420, height, labelSpace: 44, size: 10,
-    readout: "datum.state_name + ': ' + format(datum.per_100k, ',.0f') + ' per 100,000|' + format(datum.complaint_count, ',') + ' complaints, ' + format(datum.population, ',') + ' residents'",
-  });
+  // Per-resident bars (React, with the hover card). "All places" = all their complaints over all their residents.
+  const sumPop = rows.reduce((t, r) => t + (r.population || 0), 0);
+  const allPer = sumPop ? (sumC * 100000) / sumPop : 0;
+  const perMax = Math.max(1, ...rows.map((r) => r.per_100k || 0)) * 1.05;
+  const perBars = [...rows].sort((a, b) => b.per_100k - a.per_100k).map((r) => ({
+    key: r.state, label: r.state, value: r.per_100k, color: r._fill,
+    card: [r.state_name || r.state, `**${fmtInt(r.per_100k)}** complaints per 100,000 residents`,
+      `**${r.per_100k >= allPer ? "+" : "−"}${fmtInt(Math.abs(r.per_100k - allPer))}** vs. ${fmtInt(allPer)} for all ${rows.length} places`,
+      `~${fmtInt(r.complaint_count)} complaints, ${fmtInt(r.population)} residents (2024)`],
+  }));
   // Dot chart rows: green above the all-states rate, gray below; the picked state in the accent color.
   const pickedSet = new Set(picked);
   const dotRows = rows.map((r) => ({ ...r, _overall: overall, _picked: pickedSet.has(r.state) ? 1 : 0,
+    card: [r.state_name || r.state, `**${fmtPct(r.pct_relief)}** got relief`, `**${fmtPts(r.pct_relief - overall)}** vs. ${fmtPct(overall)} for all states`,
+      `~n = ${fmtInt(r.complaint_count)} complaints`].join("|"),
     _dot: pickedSet.has(r.state) ? C.accent : r.pct_relief > overall ? RELIEF_GREEN : "#9AA3AF" }));
   const rates = rows.map((r) => r.pct_relief).filter((x) => x != null);
   const lo = rates.length ? Math.min(...rates) : 0.2, hi = rates.length ? Math.max(...rates) : 0.45;
@@ -105,14 +112,15 @@ export default function Dashboard({ givens }) {
               sub={`Complaints per 100,000 residents (2024 population), ${period}`}
               nline={nLine(sumC, period, "complaints in 50 states, DC and Puerto Rico")}>
           <ErrorNote error={states.error} />
-          <Chart spec={perResidentSpec} rows={rows} />
+          <ReactBars rows={perBars} max={perMax} ticks={niceTicks(perMax)} tickFormat={fmtShort} axisTitle="Complaints per 100,000 residents"
+            labelWidth={36} rowHeight={15} barHeight={10} />
         </Card>
         <Card title={reliefTitle} loading={states.loading}
               sub={`Relief rate by state, ${period}`}
               nline={nLine(sumC, period, "complaints in 50 states, DC and Puerto Rico")}
               note="Relief = money back or a fix, out of finished complaints. Green dots are above the all-states rate (dashed line), gray dots below; the state you pick is the large orange dot.">
           <ErrorNote error={states.error} />
-          <Chart spec={reliefDotSpec(height, domain)} rows={dotRows} />
+          <CardChart spec={reliefDotSpec(height, domain)} rows={dotRows} />
         </Card>
         <Card wide title={topTitle} loading={tops.loading}
               sub={`Top company per state, leaving out the three credit bureaus, ${period}`}
