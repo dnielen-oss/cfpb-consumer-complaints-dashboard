@@ -9,7 +9,22 @@
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
 import { useGiven } from "@malloyyo/dashboard";
-import { PageShell, Card, ErrorNote, Chart, useRows, frame, choices, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
+import { PageShell, Card, ErrorNote, Chart, useRows, useGoTo, frame, choices, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
+
+// The three key-view pages are not in the tab bar, so this line is how visitors reach them.
+const TOOLS = [["eval_vega", "Vega-Lite"], ["eval_react", "React"], ["eval_plotly", "Plotly"]];
+const linkStyle = { all: "unset", cursor: "pointer", color: C.navy, textDecoration: "underline", fontWeight: 600 };
+function ToolLinks() {
+  const goTo = useGoTo();
+  return (
+    <p style={{ margin: 0, fontSize: 14, color: C.sub }}>
+      This chart in three charting tools:{" "}
+      {TOOLS.map(([slug, label], i) => (
+        <React.Fragment key={slug}>{i > 0 && " · "}<button style={linkStyle} onClick={() => goTo(slug)}>{label}</button></React.Fragment>
+      ))}
+    </p>
+  );
+}
 import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
 import { ReactKeyView } from "./shared/reactkeyview.jsx";
 import { CutoffBars } from "./shared/reactcutoffbars.jsx";  // Model A and Model B at cutoffs 30, 50, 70   // the key view uses the React layer (Step 5b)
@@ -214,6 +229,7 @@ export default function Dashboard({ givens }) {
         a ranking. Precision is measured across many complaints; it is not one person's chance of relief, and relief is not a judgment on whether a
         complaint was legally valid. The Consumer group menu uses the CFPB's optional, self-reported tags.
       </p>
+      <ToolLinks />
     </PageShell>
   );
 }
