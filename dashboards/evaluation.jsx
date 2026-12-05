@@ -83,6 +83,9 @@ const PAGE_CSS = `
 .mc-model .name { font-size: 16px; font-weight: 700; color: ${C.text}; display: flex; align-items: center; }
 .mc-model .what { font-size: 15px; color: ${C.text}; margin-top: 4px; line-height: 1.4; }
 .mc-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 9px; flex: none; }
+.mc-model .mc-dot { width: 28px; height: 28px; margin-right: 12px; }
+.cf-dash-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${C.sub}; margin-top: 6px; }
+.cf-dash-note .dash { display: inline-block; width: 18px; border-top: 2px dashed ${C.ref}; }
 .mc-legend { display: flex; gap: 28px; font-size: 15px; color: ${C.text}; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .mc-legend .dash { display: inline-block; width: 30px; border-top: 3px dashed ${C.ref}; vertical-align: middle; margin-right: 8px; }
 .cf-main h1 { font-size: 30px; line-height: 1.25; max-width: 1000px; }
@@ -183,12 +186,7 @@ export default function Dashboard({ givens }) {
           gap={k.model_a_lift ? `${k.model_b_lift >= k.model_a_lift ? "+" : "−"}${Math.abs(k.model_b_lift - k.model_a_lift).toFixed(2)}× for B` : null}
           hoverText={`Better than guessing (lift): how many times more often its yes is right than a guess.\nBenchmark: 1.00× (no better than guessing)\nn = ${fmtInt(n)} complaints evaluated`} />
       </div>}
-      <div className="mc-legend">
-        <span><span className="mc-dot" style={{ background: B_COLOR }} />Model B: detailed score</span>
-        <span><span className="mc-dot" style={{ background: A_COLOR }} />Model A: simple rule</span>
-        <span><span className="dash" />Dashed line = average relief rate (what guessing gets)</span>
-      </div>
-      {!none && <p className="cf-shared-n" style={{ margin: 0 }}>n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: hover a card</p>}
+      {!none && <p className="cf-shared-n" style={{ margin: "2px 0 0" }}>n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: hover a card</p>}
 
       <div className="cf-grid">
         {/* b. How the threshold changes results */}
@@ -202,6 +200,7 @@ export default function Dashboard({ givens }) {
           <ErrorNote error={key.error} />
           {order.length > 0 && <ReactKeyView rows={key.rows} panels={["precision", "recall"]} plot={420} gap={72}
             titles={{ precision: "Right when it says yes, by category", recall: "Relief cases found, by category" }} />}
+          <div className="cf-dash-note"><span className="dash" />Average relief rate for that category: what guessing yes would get</div>
         </Card>
       </div>
 
