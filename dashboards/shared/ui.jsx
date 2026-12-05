@@ -82,6 +82,7 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 .cf-filters input::placeholder { color: #6B7280; opacity: 1; }
 .cf-main { max-width: 1240px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; box-sizing: border-box; }
 .cf-main h1 { margin: 6px 0 6px; font-size: 30px; line-height: 1.2; }
+.cf-flabel { color: ${C.sub}; margin-bottom: 2px; font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .03em; }
 .cf-kicker { font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: ${C.sub}; margin-top: 6px; }
 .cf-intro { margin: 0; color: ${C.sub}; font-size: 15px; line-height: 1.5; max-width: 920px; }
 .cf-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(560px, 1fr)); gap: 16px; }
@@ -163,6 +164,31 @@ function SortedSelect({ name, emptyText, label }) {
   return <Select given={name} options={opts} label={label} />;
 }
 
+// A dropdown with a fixed list of choices: no query runs, so it shows at once. options are
+// {value, text}, where value is the filter expression (see choices() below, or e.g. "[50 to 100]").
+function FixedSelect({ name, options, label }) {
+  const { value, set } = useGiven(name);
+  const opts = [...options];
+  if (value && !opts.some((o) => o.value === value)) {          // keep a value from the URL selectable
+    const vals = filters.values(value);
+    opts.push({ value, text: vals ? vals.map(menuCase).join(", ") : value });
+  }
+  return (
+    <label style={{ fontSize: 13, display: "inline-block" }}>
+      <div className="cf-flabel">{label || name}</div>
+      <select value={value ?? ""} onChange={(e) => set(e.target.value)}>
+        {opts.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
+      </select>
+    </label>
+  );
+}
+
+// Fixed choices for a filter<string> menu: the empty "no filter" choice, then each data value,
+// committed as an exact-match filter (escaped, so names with commas work) and shown in title case.
+export function choices(values, emptyText) {
+  return [{ value: "", text: emptyText }, ...values.map((v) => ({ value: filters.oneOf(v), text: menuCase(v) }))];
+}
+
 // "Clear filters": puts every menu on the page back to its default (as declared in the model).
 // Disabled while nothing is set.
 export function ClearFilters() {
@@ -210,7 +236,7 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
         {menus.length > 0 && <div className="cf-filters"><div className="cf-filters-inner">
           <div className="cf-controls"><Controls>
             {menus.map((name) => fixedMenus[name]
-              ? <Select key={name} given={name} options={fixedMenus[name]} label={labels[name]} />
+              ? <FixedSelect key={name} name={name} options={fixedMenus[name]} label={labels[name]} />
               : sortedMenus[name]
               ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} label={labels[name]} />
               : <Given key={name} name={name} {...(labels[name] ? { label: labels[name] } : {})} {...(PLACEHOLDERS[name] ? { placeholder: PLACEHOLDERS[name] } : {})} />)}

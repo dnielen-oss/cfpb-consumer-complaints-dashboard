@@ -9,7 +9,7 @@
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
 import { useGiven } from "@malloyyo/dashboard";
-import { PageShell, Card, ErrorNote, Chart, useRows, frame, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
+import { PageShell, Card, ErrorNote, Chart, useRows, frame, choices, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
 import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
 import { ReactKeyView } from "./shared/reactkeyview.jsx";
 import { CutoffBars } from "./shared/reactcutoffbars.jsx";  // Model A and Model B at cutoffs 30, 50, 70   // the key view uses the React layer (Step 5b)
@@ -19,6 +19,10 @@ const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
 const times = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2) + "×");
 
 // The cutoff menu holds a filter expression such as "[50 to 100]". The lower end is the cutoff.
+// Fixed menus (no query, so they show at once). The values are the data values the model filters on.
+const CATEGORY_CHOICES = choices(["Banking & Cards", "Credit Reporting", "Debt Collection", "Loans & Mortgages", "Other Financial Services"], "All product categories");
+const GROUP_CHOICES = choices(["62 or older", "Neither", "Servicemember, veteran or military family"], "All consumers");
+
 // The Cutoff menu: one choice of three. Each value is the CUTOFF filter expression (score in [N to 100]),
 // so the KPI cards and category charts work exactly as with the old two-handle slider.
 const CUTOFF_CHOICES = [
@@ -143,9 +147,9 @@ export default function Dashboard({ givens }) {
   return (
     <PageShell current="evaluation" kicker="Model Evaluation"
       title="Which model, and at what cutoff, should we use to identify complaints likely to receive relief?"
-      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ PRODUCT_GROUPS: "All product categories", ABOUT_YOU: "All consumers" }}
-      labels={{ ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
-      fixedMenus={{ CUTOFF: CUTOFF_CHOICES }}>
+      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]}
+      labels={{ PRODUCT_GROUPS: "Product category", ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
+      fixedMenus={{ PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES }}>
       <style>{PAGE_CSS}</style>
 
       <div className="mc-models">

@@ -79,7 +79,11 @@ export function ReactKeyView({ rows, tip = "card", panels = ["precision"], plot 
         const cls = model === "Model A" ? "a" : "b";
         if (!ff.flagged) {
           return <div key={model} className="rk-never" style={{ left: r.eval_relief_rate * plot + 8, top: cls === "a" ? 4 : 22 }}
-            onMouseEnter={enter(r, model, "precision", r.eval_relief_rate)}>{model === "Model A" ? "A" : "B"} never says yes</div>;
+            onMouseEnter={enter(r, model, "precision", r.eval_relief_rate)}>{model} says yes to no one</div>;
+        }
+        if (!ff.precision) {    // says yes to a few, none of whom got relief: a 0% bar would be invisible
+          return <div key={model} className="rk-never" style={{ left: r.eval_relief_rate * plot + 8, top: cls === "a" ? 4 : 22 }}
+            onMouseEnter={enter(r, model, "precision", r.eval_relief_rate)}>{model}: 0 of {fmtInt(ff.flagged)} right</div>;
         }
         const dim = hover && !(hover.category === r.product_group && hover.model === model && hover.panel === "precision");
         return <div key={model} className={`rk-bar ${cls}`} style={{ width: ff.precision * plot, opacity: dim ? 0.45 : 1 }}

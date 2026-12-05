@@ -27,8 +27,16 @@ source: like_yours_about is like_yours extend {
 query: odds is like_yours_about -> {
   aggregate:
     finished_count, pct_relief, pct_monetary
-    complaint_count, pct_timely
-    eval_count
+    complaint_count, eval_count
+    relief_count, monetary_count, fix_count, no_relief_count, pct_fix, pct_no_relief
+}
+
+#" All complaints received January 2025 to October 2026 (no menus): the average to compare with, and the "All complaints" bar of the out-of-100 chart
+query: all_complaints is complaints -> {
+  where: date_received >= @2025-01-01 and date_received < @2026-11-01
+  aggregate:
+    finished_count, pct_relief, pct_monetary
+    relief_count, monetary_count, fix_count, no_relief_count, pct_fix, pct_no_relief
 }
 
 #" The share of complaints like yours that Model B advises to file under the consumer rule (consumer_cutoff: 50 Credit Reporting, 30 other products); ignores the About you menu (the models do not use tags)

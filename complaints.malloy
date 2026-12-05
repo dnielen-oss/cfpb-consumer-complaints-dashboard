@@ -224,6 +224,22 @@ source: complaints is complaints_table include {
     # label="Money back" percent
     pct_monetary is monetary_count / finished_count
 
+    #" Complaints closed with a fix but no money: non-monetary relief or the older 'Closed with relief' code (relief_count - monetary_count)
+    # label="A fix" number="#,##0"
+    fix_count is relief_count - monetary_count
+
+    #" Fix rate: complaints closed with a fix but no money / finished complaints
+    # label="A fix" percent
+    pct_fix is fix_count / finished_count
+
+    #" Finished complaints that got no relief (finished_count - relief_count)
+    # label="No relief" number="#,##0"
+    no_relief_count is finished_count - relief_count
+
+    #" No-relief rate: finished complaints that got no relief / finished complaints (= 1 - pct_relief)
+    # label="No relief" percent
+    pct_no_relief is no_relief_count / finished_count
+
     #" Complaints the company answered on time
     timely_count is count() { where: is_timely }
 
