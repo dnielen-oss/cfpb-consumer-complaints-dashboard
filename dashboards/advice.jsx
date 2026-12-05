@@ -60,6 +60,7 @@ const CSS = `
 .sf-fact .v small { font-size: 16px; font-weight: 600; color: ${C.sub}; }
 .sf-fact .l { font-size: 14px; color: ${C.sub}; margin-top: 4px; }
 .sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sf-chart .n { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
 .sf-chart .sub { margin: -4px 0 10px; font-size: 13px; color: ${C.sub}; }
 .sf-verdict { font-size: 44px; font-weight: 800; line-height: 1.1; margin: 0 0 12px; }
 .sf-verdict.good { color: #146C4C; }
@@ -84,6 +85,11 @@ const CSS = `
 .sf-dim { opacity: .5; }
 `;
 
+const reliefLabel = (row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>;
+const byRelief = (bars) => [...bars].sort((a, b) => (b.row.pct_relief || 0) - (a.row.pct_relief || 0));   // highest relief first
+const sentence = (t) => t.charAt(0) + t.slice(1).toLowerCase();                                            // "Credit Reporting" -> "Credit reporting"
+const NLine = ({ n, extra }) => <p className="n">n = {fmtInt(n)} finished complaints{extra}, Jan 2025 – Oct 2026</p>;
+
 // "Online vs. phone or mail": only when it holds for these complaints (both channels n >= 100 and a
 // gap of at least 5 points in the relief rate).
 function channels(rows) {
@@ -97,9 +103,10 @@ function OnlineChart({ ch }) {
   if (!ch || !ch.applies) return null;
   return (
     <section className="sf-chart">
-      <h3>Online vs. phone or mail</h3>
-      <OutOf100 bars={[{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }]}
-        labelWidth={140} rightWidth={150} right={(row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>} />
+      <h3>{ch.web.pct_relief > ch.mail.pct_relief ? "Complaints filed online get relief more often" : "Complaints filed by phone or mail get relief more often"}</h3>
+      <OutOf100 bars={byRelief([{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }])}
+        labelWidth={140} rightWidth={150} right={reliefLabel} />
+      <NLine n={ch.web.finished_count + ch.mail.finished_count} />
     </section>
   );
 }
@@ -114,7 +121,6 @@ function groupRows(row) {
   } })).filter((b) => b.row.finished_count > 0);
 }
 
-const reliefLabel = (row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>;
 
 export default function Dashboard({ givens }) {
   const odds = useRows("odds", givens);
@@ -143,6 +149,23 @@ export default function Dashboard({ givens }) {
   if (company && n > 0 && !comps.rows.some((c) => c.company === company)) companyBars.push({ name: titleCase(company), row: v });
   companyBars = companyBars.filter((b) => b.row.finished_count > 0).sort((a, b) => b.row.pct_relief - a.row.pct_relief);
 
+  // Action titles, from the numbers
+  const catBars = byRelief(cats.rows.filter((c) => c.finished_count > 0).map((c) => ({ name: c.product_group, row: c })));
+  const catTitle = catBars.length ? `${sentence(catBars[0].name)} complaints get relief most often` : "Relief by product";
+  const grpBars = groups.rows[0] ? byRelief(groupRows(groups.rows[0])) : [];
+  const lowGroups = grpBars.filter((b) => b.name !== "Neither (no tag)" && b.row.pct_relief < avg.pct_relief - 0.02).map((b) => b.name);
+  const grpTitle = lowGroups.length === 2 ? "Older consumers and servicemembers get relief less often"
+    : lowGroups[0] === "62 or older" ? "Older consumers get relief less often"
+    : lowGroups.length ? "Servicemembers get relief less often" : "Relief by group";
+  const youVsAll = v.pct_relief - avg.pct_relief;
+  const outTitle = youVsAll > 0.02 ? "Similar complaints get relief more often than average"
+    : youVsAll < -0.02 ? "Similar complaints get relief less often than average" : "Similar complaints get relief about as often as average";
+  const topCo = companyBars[0];
+  const pickedName = company ? titleCase(company) : null;
+  const rank = pickedName ? companyBars.findIndex((b) => b.name === pickedName) + 1 : 0;
+  const coTitle = !topCo ? "Relief by company"
+    : `${topCo.name} gives relief most often` + (pickedName && rank > 1 ? `; ${pickedName} ranks ${rank} of ${companyBars.length}` : "");
+
   let box = null;
   if (productPicked && !ready) box = <section className="sf-box"><p>Loading…</p></section>;
   else if (productPicked && !enough) box = (
@@ -161,8 +184,8 @@ export default function Dashboard({ givens }) {
     <div className="sf-facts">
       <div className="sf-fact"><div className="v">{reliefOf(v)} <small>of 100</small></div><div className="l">complaints got relief</div></div>
       <div className="sf-fact"><div className="v">{people(v)[0]} <small>of 100</small></div><div className="l">got money back</div></div>
-      <div className="sf-fact"><div className="v">{ch ? <>{reliefOf(ch.web)} <small>vs. {reliefOf(ch.mail)}</small></> : "–"}</div>
-        <div className="l">Filed online: of 100 got relief, vs. by phone or mail</div></div>
+      <div className="sf-fact"><div className="v">{ch ? <>{reliefOf(ch.web)} vs. {reliefOf(ch.mail)}</> : "–"}</div>
+        <div className="l">of 100 got relief: online vs. phone or mail</div></div>
     </div>
   );
 
@@ -180,16 +203,17 @@ export default function Dashboard({ givens }) {
         {facts}
         <div className="sf-pair">
           <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
-            <h3>Relief by product</h3>
-            {cats.rows.length > 0 && all.ready
-              ? <OutOf100 bars={cats.rows.filter((c) => c.finished_count > 0).map((c) => ({ name: c.product_group, row: c }))}
-                  avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+            <h3>{catTitle}</h3>
+            {catBars.length > 0 && all.ready
+              ? <><OutOf100 bars={catBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+                  <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} /></>
               : <p className="sub">Loading…</p>}
           </section>
           <section className={"sf-chart" + (groups.loading ? " cf-loading" : "")}>
-            <h3>Relief by group</h3>
-            {groups.rows[0] && all.ready
-              ? <OutOf100 bars={groupRows(groups.rows[0])} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+            <h3>{grpTitle}</h3>
+            {grpBars.length > 0 && all.ready
+              ? <><OutOf100 bars={grpBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+                  <NLine n={groups.rows[0].finished_count} /></>
               : <p className="sub">Loading…</p>}
           </section>
         </div>
@@ -197,16 +221,17 @@ export default function Dashboard({ givens }) {
         {box}
         {enough && ready && (
           <section className="sf-chart">
-            <h3>Out of 100 similar complaints</h3>
-            <p className="sub">Based on {fmtInt(n)} similar complaints, Jan 2025 – Oct 2026</p>
-            <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} />
+            <h3>{outTitle}</h3>
+            <OutOf100 bars={byRelief([{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }])} labelWidth={140} />
+            <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
           </section>
         )}
         {companyBars.length > 1 && all.ready && (
           <section className={"sf-chart" + (comps.loading ? " cf-loading" : "")}>
-            <h3>Relief by company</h3>
+            <h3>{coTitle}</h3>
             <OutOf100 bars={companyBars} avg={avg.pct_relief} avgLabel="Average (all complaints)" labelWidth={260} rightWidth={130}
-              right={reliefLabel} highlight={company ? titleCase(company) : null} />
+              right={reliefLabel} highlight={pickedName} />
+            <NLine n={companyBars.reduce((t, b) => t + b.row.finished_count, 0)} extra={` at these ${companyBars.length} companies`} />
           </section>
         )}
       </>}

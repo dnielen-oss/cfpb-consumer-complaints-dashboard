@@ -84,6 +84,8 @@ query: by_company is like_product -> {
 #" Relief by consumer group for complaints like yours (ignores the About you menu, to compare the groups): 62 or older (is_older_american), servicemember, veteran or military family (is_servicemember) and neither (is_untagged). A complaint tagged both ways counts in both groups.
 query: by_group is like_yours -> {
   aggregate:
+    #" All finished complaints in the comparison (each counted once), for the chart's n line
+    finished_count
     older_finished_count is finished_count { where: is_older_american }
     older_relief_count is relief_count { where: is_older_american }
     older_monetary_count is monetary_count { where: is_older_american }

@@ -15,6 +15,7 @@ const PARTS = [
   { key: "no_relief", label: "No relief", color: "#E3E6EA", text: C.text },
 ];
 const INSIDE = 7;      // segments of at least 7 people carry their label inside
+const HIDE = 3;        // segments under 3 people get no label (the hover card has the number)
 
 // Out of 100, rounded so the three parts always add up to exactly 100 (largest remainder).
 export function people(row) {
@@ -23,6 +24,18 @@ export function people(row) {
   let left = 100 - out.reduce((t, x) => t + x, 0);
   raw.map((x, i) => [x - Math.floor(x), i]).sort((a, b) => b[0] - a[0]).forEach(([, i]) => { if (left-- > 0) out[i] += 1; });
   return out;
+}
+
+// Labels for small segments (3 to 6 people), placed just above the bar. Two that would sit close
+// together are pushed apart, so "1" and "4" never read as "14".
+function outside(n, starts) {
+  const out = [];
+  n.forEach((v, i) => { if (v >= HIDE && v < INSIDE) out.push({ i, pos: starts[i] + v / 2 }); });
+  return out.map((o, k) => {
+    const prev = out[k - 1], next = out[k + 1];
+    const shift = prev && o.pos - prev.pos < 5 ? 10 : next && next.pos - o.pos < 5 ? -10 : 0;
+    return { i: o.i, left: `calc(${o.pos}% + ${shift}px)` };
+  });
 }
 
 const css = (labelW, rightW) => `
@@ -75,8 +88,8 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
                     </div>
                   ))}
                 </div>
-                {PARTS.map((p, i) => n[i] > 0 && n[i] < INSIDE && (
-                  <div key={p.key} className="oh-out" style={{ left: `${starts[i] + n[i] / 2}%` }}>{n[i]}</div>
+                {outside(n, starts).map(({ i, left }) => (
+                  <div key={i} className="oh-out" style={{ left }}>{n[i]}</div>
                 ))}
                 {avg != null && <div className="oh-avg" style={{ left: `${avg * 100}%` }} />}
               </div>
