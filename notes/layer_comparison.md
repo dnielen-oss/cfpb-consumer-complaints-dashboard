@@ -34,9 +34,9 @@ Debt Collection / Model B.
 | | Vega-Lite | React | Plotly |
 |---|---|---|---|
 | How long did it take to get right? | Fastest: the spec was shared with the Model Evaluation page, so the chart worked on the first build. One extra round to try the built-in tooltip (it does not work, see below). 21 lines on the page plus about 90 lines of shared spec. | One build for the chart; every piece (bars, grid lines, axis labels, tick, hover card) written by hand. 113 lines. The first hover test showed nothing because my test mouse landed just past the end of the bar (a test mistake, not a code bug). | Three builds: install the package, then two bugs fixed (see the log). 67 lines, but the site's Plotly page is 4.8 MB of JavaScript (React page 5 KB, Vega-Lite page 0.6 KB). |
-| How does it look? | | | |
+| How does it look? | Clean, but the hover info appears as a line of text above the chart, which is easy to miss. | Cleanest; it matches the rest of the dashboard, and the hovered bar stays bright while the others fade. | Looks fine, but the zoom and toolbar buttons are clutter this chart doesn't need. |
 | How good is the mouse-over? | Built-in tooltip: nothing appears. Readout line: works, two lines above the chart with every extra, but your eye has to leave the bar to read it. | Sentence: works, one sentence under the chart. Card: works, a small card next to the bar with every extra. | Default: a small label "(74%, Debt Collection) Model B", with no extras. Template: a box next to the bar with every extra. A zoom/pan toolbar also appears on hover. |
-| What would make you choose it? | | | |
+| What would make you choose it? | I would choose this when I need a quick, standard chart and a simple hover is enough. | I would choose this when I want the chart to look exactly like the rest of my dashboard and have a clear, easy-to-read hover card. That's why I used it for my main dashboard. | I would choose this when people need to zoom in or move around in the chart, like on a map or a long timeline. |
 
 ## Log: attempts, fixes and problems
 
