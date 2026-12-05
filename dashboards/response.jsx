@@ -50,7 +50,7 @@ function groupTitle(rows) {
     : `Older consumers get relief and money back ${relief} often`;
 }
 
-// Plain words for the outcome codes, used in the hover card (the legend keeps the CFPB's codes).
+// Plain words for the outcome codes, used in the year chart's legend and hover card.
 const OUTCOME_WORDS = {
   "Monetary relief": "Money back", "Non-monetary relief": "A fix", "Relief (older code)": "Relief (older code)",
   "Closed with explanation": "Explanation only", "In progress": "Still open", "Untimely / no response": "Late or no response",
@@ -85,7 +85,9 @@ const outcomeYearSpec = {
       encoding: {
         x: { field: "year_label", type: "ordinal", title: null, axis: { labelAngle: 0 } },
         y: { field: "complaint_count", type: "quantitative", stack: "normalize", title: "Share of the year's complaints", axis: { format: ".0%" } },
-        color: { field: "outcome_group", type: "nominal", scale: outcomeScale, legend: { title: null, columns: 4 } },
+        // Same colors as outcomeScale, keyed by the plain words so the legend reads "Money back", "A fix", ...
+        color: { field: "_outcome", type: "nominal", legend: { title: null, columns: 4 },
+                 scale: { domain: outcomeScale.domain.map((o) => OUTCOME_WORDS[o] || o), range: outcomeScale.range } },
         order: { field: "_order" },
         opacity: { condition: { param: "hover", empty: true, value: 1 }, value: 0.45 },
       },
@@ -106,6 +108,7 @@ export default function Dashboard({ givens }) {
   const outcomeRows = outcomes.rows.map((r) => ({
     ...r, year_label: r.received_year === 2026 ? "2026*" : String(r.received_year),
     _order: OUTCOMES.indexOf(r.outcome_group), _share: r.complaint_count / yearTotals[r.received_year],
+    _outcome: OUTCOME_WORDS[r.outcome_group] || r.outcome_group,
     card: [`${r.received_year === 2026 ? "2026 (to Nov 14)" : r.received_year} · ${OUTCOME_WORDS[r.outcome_group] || r.outcome_group}`,
       `**${fmtPct(r.complaint_count / yearTotals[r.received_year])}** of the year's complaints`,
       `~${fmtInt(r.complaint_count)} of ${fmtInt(yearTotals[r.received_year])} complaints`].join("|"),
