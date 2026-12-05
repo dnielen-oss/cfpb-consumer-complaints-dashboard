@@ -54,6 +54,7 @@ const CSS = `
 .sf-box.good h2 { color: #146C4C; }
 .sf-box p { margin: 0; font-size: 18px; color: ${C.text}; }
 .sf-box p .avg { color: ${C.sub}; }
+.cf-intro { font-size: 18px; color: ${C.text}; }
 .sf-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .sf-fact { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 14px 18px; }
 .sf-fact .v { font-size: 30px; font-weight: 800; color: ${C.text}; line-height: 1.1; }
@@ -191,7 +192,7 @@ export default function Dashboard({ givens }) {
 
   return (
     <PageShell current="advice" title="Should I file a complaint?" menus={["PRODUCT", "ISSUE", "COMPANY", "ABOUT_YOU"]}
-      intro="Pick your product and issue above to see what happened to similar complaints."
+      intro="↑ Pick your product and issue above to see what happened to similar complaints."
       sortedMenus={{ ISSUE: "All issues", COMPANY: "All companies" }}
       labels={{ PRODUCT: "Product", ABOUT_YOU: "About you" }}
       fixedMenus={{ PRODUCT: PRODUCT_CHOICES, ABOUT_YOU: ABOUT_CHOICES }}

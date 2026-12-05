@@ -42,7 +42,9 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
   color: ${C.text}; background: ${C.bg}; min-height: 100vh;
 }
 .cf-sticky { position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 6px rgba(11,37,69,.12); }
-.cf-top { background: ${C.navy}; color: #fff; display: flex; align-items: center; gap: 24px; padding: 0 24px; min-height: 52px; flex-wrap: wrap; }
+.cf-top { background: ${C.navy}; color: #fff; }
+/* The bar is full width; its content sits in the same 1240px column as the menus and the page. */
+.cf-top-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; display: flex; align-items: center; gap: 24px; min-height: 52px; flex-wrap: wrap; }
 .cf-brand { font-weight: 700; font-size: 16px; letter-spacing: .01em; white-space: nowrap; }
 .cf-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
 .cf-tab { background: none; border: 0; color: #C9D6E8; font: inherit; font-size: 14px; padding: 16px 12px 13px; cursor: pointer; border-bottom: 3px solid transparent; }
@@ -229,9 +231,10 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
     <div className="cf-page">
       <style>{CSS}</style>
       <div className="cf-sticky">
-        <div className="cf-top">
+        <div className="cf-top"><div className="cf-top-inner">
           <span className="cf-brand">CFPB Consumer Complaints</span>
           <Tabs current={current} />
+        </div>
         </div>
         {menus.length > 0 && <div className="cf-filters"><div className="cf-filters-inner">
           <div className="cf-controls"><Controls>
