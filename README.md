@@ -31,7 +31,7 @@ DuckDB-WASM start inside their browser and run every query there.
 | **Response & Resolution** | How fast complaints reach the company, how they were closed each year, filing channel vs. relief, and Older Americans / servicemembers vs. everyone else |
 | **Should I File?** (dashboard 2, for consumers) | For your product, issue and company (and optionally your age or military service): how often complaints like yours got relief, how often money back, how often the company answered on time, and a short label from Model B. The label uses a cutoff of 50 for credit reporting and 30 for every other product, the rule chosen on Model Evaluation |
 | **Model Evaluation** (dashboard 1, for a manager) | Which model (Model A, a rule that looks only at the product, or Model B, which also uses the issue, company and filing channel) and which cutoff should power a public "Should I file?" tool: precision, recall, lift and share told yes for both models, precision and recall at every cutoff, precision by product category (the key view, drawn with the React layer), and a recommendation |
-| **Key View: Vega-Lite / React / Plotly** | The Model Evaluation key view built three ways with the same query and menus. The main dashboard uses the React version. These pages are not in the tab bar: open them from the start page or the links at the top of each one |
+| **Key View: Vega-Lite / React / Plotly** | The Model Evaluation key view built three ways with the same query and menus. The main dashboard uses the React version. These pages are not in the tab bar: open them from the line at the bottom of Model Evaluation ("This chart in three charting tools: Vega-Lite · React · Plotly") or from the start page |
 
 ## How the Browser Gets the Data (Option A or B)
 
