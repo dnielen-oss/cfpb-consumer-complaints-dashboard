@@ -43,11 +43,20 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 }
 .cf-sticky { position: sticky; top: 0; z-index: 50; box-shadow: 0 2px 6px rgba(11,37,69,.12); }
 .cf-top { background: ${C.navy}; color: #fff; }
-/* The bar is full width; its content sits in the same 1240px column as the menus and the page. */
-.cf-top-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; display: flex; align-items: center; gap: 24px; min-height: 52px; flex-wrap: wrap; }
-.cf-brand { font-weight: 700; font-size: 16px; letter-spacing: .01em; white-space: nowrap; }
-.cf-tabs { display: flex; gap: 2px; flex-wrap: wrap; }
-.cf-tab { background: none; border: 0; color: #C9D6E8; font: inherit; font-size: 14px; padding: 16px 12px 13px; cursor: pointer; border-bottom: 3px solid transparent; }
+/* One row, never wrapping: the title, then the tabs, all centered in a 62px bar. The content sits in
+   the same 1240px column (24px side padding) as the menus and the page, so the title's left edge
+   lines up with theirs. Each tab fills the bar's height with a 3px border top and bottom, so its text
+   is in the middle and the current page's orange underline sits on the bar's bottom edge. On
+   narrower windows the space between tabs shrinks first (clamp), not the font. */
+.cf-top-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; box-sizing: border-box; display: flex; align-items: stretch;
+  gap: clamp(12px, 1.6vw, 28px); height: 62px; flex-wrap: nowrap; }
+.cf-brand { flex: none; display: flex; align-items: center; font-weight: 700; font-size: 20px; letter-spacing: .01em; white-space: nowrap;
+  color: #fff; text-decoration: none; }
+.cf-brand:hover { text-decoration: underline; }
+.cf-tabs { display: flex; flex-wrap: nowrap; min-width: 0; }
+.cf-tab { background: none; border: 0; color: #C9D6E8; font: inherit; font-size: 16px; font-weight: 400; line-height: 1; white-space: nowrap;
+  padding: 0 clamp(6px, 0.85vw, 13px); display: flex; align-items: center; cursor: pointer;
+  border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
 .cf-tab:hover { color: #fff; }
 .cf-tab[aria-current="page"] { color: #fff; font-weight: 600; border-bottom-color: ${C.accent}; }
 /* White bar across the full width; the menus sit in the same centered column as the page content,
@@ -233,7 +242,7 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
       <style>{CSS}</style>
       <div className="cf-sticky">
         <div className="cf-top"><div className="cf-top-inner">
-          <span className="cf-brand">CFPB Consumer Complaints</span>
+          <a className="cf-brand" href="./" title="Start page">CFPB Consumer Complaints</a>
           <Tabs current={current} />
         </div>
         </div>

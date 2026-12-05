@@ -56,3 +56,5 @@ body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.5 -apple-system,B
   .dash-pick .leaf{color:#c9ced6}
   .dash-pick .leaf.on{background:#fff;color:#000}
 }
+
+/* hide dash-nav */ .dash-nav{display:none!important}

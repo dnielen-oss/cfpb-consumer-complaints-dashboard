@@ -1,5 +1,5 @@
 globalThis.process||={env:{},platform:'browser',versions:{},argv:[],cwd:()=>'/'};
-import{a as G}from"./chunk-6UW7WWCD.js";import{a as S,b as C}from"./chunk-SWAMVIDX.js";import{A as N,B as A,C as z,L,b as $,c as U,e as O,f as P,i,o as F,p as D,u as m,v as r}from"./chunk-AR7R5M3R.js";var re=$(U());var Y=$(U());var t=$(O()),V=[30,50,70],y=118,g=360,I=64,E=48,X=o=>o==null||isNaN(o)?"\u2013":(o>=0?"+":"\u2212")+Math.abs(o*100).toFixed(1)+" pts",R={a:{precision:"#7D889A",recall:"#C3CAD4"},b:{precision:i.accent,recall:"#F2CD84"}},Q={a:"Model A (simple rule)",b:"Model B"},H={b:50},Z=`
+import{a as G}from"./chunk-LCMUD26N.js";import{a as S,b as C}from"./chunk-GE7HWOK3.js";import{A as N,B as A,C as z,L,b as $,c as U,e as O,f as P,i,o as F,p as D,u as m,v as r}from"./chunk-YUCQQHQM.js";var re=$(U());var Y=$(U());var t=$(O()),V=[30,50,70],y=118,g=360,I=64,E=48,X=o=>o==null||isNaN(o)?"\u2013":(o>=0?"+":"\u2212")+Math.abs(o*100).toFixed(1)+" pts",R={a:{precision:"#7D889A",recall:"#C3CAD4"},b:{precision:i.accent,recall:"#F2CD84"}},Q={a:"Model A (simple rule)",b:"Model B"},H={b:50},Z=`
 .cb { position: relative; display: flex; flex-wrap: wrap; gap: 12px ${E}px; }
 .cb-panel { width: ${y+g+56}px; }
 .cb-title { font-size: 14px; font-weight: 700; color: ${i.text}; margin: 0 0 2px ${y}px; }

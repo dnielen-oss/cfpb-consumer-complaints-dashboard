@@ -25,9 +25,22 @@ function Kpis({ givens }) {
   const monthly = useRows("kpi_by_month", givens);
   const t = total.rows[0] || {};
   const m = monthly.rows;
-  const spark = (fn) => m.slice(-36).map(fn);
+  const spark = (fn, rows = m) => rows.slice(-36).map(fn);
+  // Relief and public responses are only known once a complaint is closed. The latest months still
+  // have many open complaints (e.g. 14% of Sep 2026 and 49% of Oct 2026), and the ones already closed
+  // are the quick, mostly explanation-only ones, so those months would show a drop that is only
+  // timing. Leave out the trailing months where more than 5% are still open.
+  let k = m.length;
+  while (k > 0 && m[k - 1].complaint_count && m[k - 1].finished_count / m[k - 1].complaint_count < 0.95) k--;
+  const settled = m.slice(0, k), recent = m.slice(k);
+  const openNote = recent.length
+    ? `Relief and public response leave out ${recent.length === 1 ? monthLabel(recent[0].received_month)
+        : `${monthLabel(recent[0].received_month)} – ${monthLabel(recent[recent.length - 1].received_month)}`}: `
+      + recent.map((r) => `${Math.round((1 - r.finished_count / r.complaint_count) * 100)}%`).join(" and ")
+      + ` of ${recent.length === 1 ? "that month's" : "those months'"} complaints are still open.`
+    : "";
   const rate = (k) => (r) => (r.complaint_count ? r[k] / r.complaint_count : null);
-  const ratio = (k) => (a, b, sum) => ppChange(sum(a, k) / sum(a, "complaint_count"), sum(b, k) / sum(b, "complaint_count"));
+  const ratio = (k, of = "complaint_count") => (a, b, sum) => ppChange(sum(a, k) / sum(a, of), sum(b, k) / sum(b, of));
   const loading = total.loading || monthly.loading;
   return (
     <div className="cf-kpis">
@@ -38,13 +51,12 @@ function Kpis({ givens }) {
       <Kpi label="Late or no response" value={fmtShort(t.late_count)} extra={fmtPct(t.pct_late)} loading={loading}
            series={spark(rate("late_count"))} deltaGoodWhenUp={false} delta={compare(m, ratio("late_count"))} />
       <Kpi label="Relief rate" value={fmtPct(t.pct_relief)} loading={loading}
-           series={spark(rate("relief_count"))} deltaGoodWhenUp={true} delta={compare(m, ratio("relief_count"))} />
+           series={spark((r) => r.pct_relief, settled)} deltaGoodWhenUp={true} delta={compare(settled, ratio("relief_count", "finished_count"))} />
       <Kpi label="Public response" value={fmtPct(t.pct_public_response)} loading={loading}
-           series={spark(rate("public_response_count"))} deltaGoodWhenUp={true} delta={compare(m, ratio("public_response_count"))} />
+           series={spark(rate("public_response_count"), settled)} deltaGoodWhenUp={true} delta={compare(settled, ratio("public_response_count"))} />
       <p className="cf-note" style={{ gridColumn: "1 / -1", margin: 0 }}>
         Sparklines: the last 36 complete months. Changes: the last 12 complete months vs. the 12 before.
-        Recent months look worse on relief and public responses partly because many recent complaints are
-        still open ("In progress") and have not been closed yet.
+        Relief = money back or a fix, out of finished complaints. {openNote}
       </p>
     </div>
   );
@@ -94,26 +106,43 @@ const monthlySpec = {
   ],
 };
 
-const productSpec = hBars({
-  category: "product_group", value: "complaint_count", valueTitle: "Complaints", color: "product",
-  width: 620, height: 210, labelSpace: 170, size: 24,
-  readout: "datum.product_group + ': ' + format(datum.complaint_count, ',') + ' complaints|' + format(datum.pct_relief, '.1%') + ' got relief · ' + format(datum.pct_timely, '.1%') + ' answered on time'",
-});
+// Product mix: full card width (same 1150px as the monthly chart above: 170 + 964 + 16), with
+// "15.7M · 82%" at the end of each bar. The scale runs 15% past the longest bar to leave room for it.
+function productSpec(rows) {
+  const max = Math.max(1, ...rows.map((r) => r.complaint_count));
+  const spec = hBars({
+    category: "product_group", value: "complaint_count", valueTitle: "Complaints", color: "product",
+    width: 964, height: 210, labelSpace: 170, size: 24, domain: [0, max * 1.15],
+    readout: "datum.product_group + ': ' + format(datum.complaint_count, ',') + ' complaints|' + format(datum.pct_relief, '.1%') + ' got relief · ' + format(datum.pct_timely, '.1%') + ' answered on time'",
+  });
+  spec.layer.splice(1, 0, {
+    mark: { type: "text", align: "left", baseline: "middle", dx: 6, fontSize: 13, fontWeight: 600, color: C.text },
+    encoding: { y: { field: "product_group", type: "nominal", sort: "-x" }, x: { field: "complaint_count", type: "quantitative" }, text: { field: "_label" } },
+  });
+  return spec;
+}
 
-// Action title for the monthly chart: how the last 12 complete months compare with the first 12 in
-// the menu's range, and which product category grew the most.
+// Action title for the monthly chart: the first full calendar year in the menu's range vs. the last
+// full one (a partial first or last year, like Dec 2011 or 2026, is never compared), and which
+// product category grew the most between them.
 function trendTitle(rows) {
-  const months = [...new Set(rows.map((r) => String(r.received_month)))].sort();
-  if (months.length < 24) return "Complaints per month";
-  const first = new Set(months.slice(0, 12)), last = new Set(months.slice(-12));
-  const sumBy = (set) => { const m = {}; for (const r of rows) if (set.has(String(r.received_month))) m[r.product_group] = (m[r.product_group] || 0) + r.complaint_count; return m; };
-  const a = sumBy(first), b = sumBy(last);
+  const months = {}, byYear = {};
+  for (const r of rows) {
+    const d = new Date(r.received_month), y = d.getUTCFullYear();
+    (months[y] = months[y] || new Set()).add(d.getUTCMonth());
+    const b = (byYear[y] = byYear[y] || {});
+    b[r.product_group] = (b[r.product_group] || 0) + r.complaint_count;
+  }
+  const full = Object.keys(months).map(Number).filter((y) => months[y].size === 12).sort((a, b) => a - b);
+  if (full.length < 2) return "Complaints per month by product category";
+  const y0 = full[0], y1 = full[full.length - 1], a = byYear[y0], b = byYear[y1];
   const tot = (m) => Object.values(m).reduce((t, x) => t + x, 0);
   const ratio = tot(b) / (tot(a) || 1);
   const top = Object.keys(b).sort((x, y) => (b[y] - (a[y] || 0)) - (b[x] - (a[x] || 0)))[0];
-  if (ratio >= 1.5) return `Complaints grew ${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}×, mostly ${String(top).toLowerCase()}`;
-  if (ratio <= 0.67) return `Complaints fell to ${Math.round(ratio * 100)}% of their early level`;
-  return "Complaint volume stayed about the same";
+  const span = `from ${y0} to ${y1}`;
+  if (ratio >= 1.5) return `Complaints grew ${ratio >= 10 ? Math.round(ratio) : ratio.toFixed(1)}× ${span}, mostly ${String(top).toLowerCase()}`;
+  if (ratio <= 0.67) return `Complaints fell ${Math.round((1 - ratio) * 100)}% ${span}`;
+  return `Complaint volume held steady ${span}`;
 }
 
 // Action title for the product mix: the leading category, and whether it dominates.
@@ -137,17 +166,18 @@ export default function Dashboard({ givens }) {
       <Kpis givens={givens} />
       <div className="cf-grid">
         <Card wide title={trendTitle(monthly.rows)} loading={monthly.loading}
-              sub={`Complaints per month by product category, ${period}`}
+              sub={`Complaints per month by product category, ${period}, complete months only`}
               nline={nLine(monthlyTotal, period, "complaints in complete months")}
               note="November 2026 is left out: the data only covers its first two weeks.">
           <ErrorNote error={monthly.error} />
           <Chart spec={monthlySpec} rows={monthlyRows(monthly.rows)} />
         </Card>
         <Card wide title={mixTitle(products.rows)} loading={products.loading}
-              sub={`Complaints by product category, ${period}. Hover a bar for its relief and on-time rates.`}
+              sub={`Complaints by product category (the CFPB's product names merged into five), ${period}. Hover a bar for its relief and on-time rates.`}
               nline={nLine(mixTotal, period)}>
           <ErrorNote error={products.error} />
-          <Chart spec={productSpec} rows={products.rows} />
+          <Chart spec={productSpec(products.rows)} rows={products.rows.map((r) => ({ ...r,
+            _label: `${fmtShort(r.complaint_count)} · ${r.complaint_count / (mixTotal || 1) < 0.005 ? "<1" : Math.round((r.complaint_count / (mixTotal || 1)) * 100)}%` }))} />
         </Card>
       </div>
     </PageShell>

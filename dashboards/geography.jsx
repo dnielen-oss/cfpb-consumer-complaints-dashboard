@@ -56,7 +56,7 @@ export default function Dashboard({ givens }) {
 
   const rows = withFill(states.rows, "state", picked);
   const sumC = rows.reduce((t, r) => t + r.complaint_count, 0);
-  const overall = sumC ? rows.reduce((t, r) => t + r.pct_relief * r.complaint_count, 0) / sumC : 0;
+  const overall = (rows[0] && rows[0].overall_relief) || 0;     // pct_relief over all these states, from the query
   const height = Math.max(200, rows.length * 15);
   const period = usePeriod();
   const one = picked.length === 1 ? picked[0] : null;

@@ -10,11 +10,12 @@ query: overview is filtered -> {
 }
 
 // KPI sparklines and "vs a year ago": the counts behind each KPI, per month.
-// Complete months only (November 2026 has two weeks of data).
+// Complete months only (November 2026 has two weeks of data). Relief uses the model's definition:
+// relief_count / finished_count (pct_relief), so open complaints are left out of the relief rate.
 query: kpi_by_month is filtered -> {
   where: is_complete_month
   group_by: received_month
-  aggregate: complaint_count, late_count, relief_count, public_response_count
+  aggregate: complaint_count, late_count, relief_count, finished_count, pct_relief, public_response_count
   order_by: received_month
 }
 

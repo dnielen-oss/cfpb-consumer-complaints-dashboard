@@ -17,6 +17,7 @@ query: state_rates is filtered_except_state -> {
   aggregate:
     complaint_count
     pct_relief
+    overall_relief is all(pct_relief)          // the model's relief rate over all the chart's states (finished complaints only)
     population is max(pop.population)
     per_100k is complaint_count * 100000.0 / max(pop.population)
   order_by: per_100k desc

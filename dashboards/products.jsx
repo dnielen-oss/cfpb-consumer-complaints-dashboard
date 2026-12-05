@@ -36,15 +36,25 @@ function Drill({ givens }) {
   const rows = data.rows.map((r) => ({ ...r, _share: r.complaint_count / total }));
   const period = usePeriod();
   const top = data.rows[0];
+  // Top level: the CFPB used several names for the same product over the years, so names that share
+  // a short form ("Credit reporting", "Credit reporting, credit repair services, ...", "Credit
+  // reporting or other ...") are added up for the title, as the five categories on Overview do.
+  const groups = {};
+  if (depth === 0) for (const r of data.rows) {
+    const k = short(r.product);
+    groups[k] = groups[k] || { n: 0, names: 0 };
+    groups[k].n += r.complaint_count; groups[k].names += 1;
+  }
+  const lead = Object.entries(groups).sort((a, b) => b[1].n - a[1].n)[0];
   const title = !top ? "Complaints by " + level.label.toLowerCase()
-    : depth === 0 && top.complaint_count / total >= 0.5 ? `${short(top[level.key])} makes up ${pct0(top.complaint_count / total)} of complaints`
+    : depth === 0 && lead ? `${lead[0]} makes up ${pct0(lead[1].n / total)} of complaints${lead[1].names > 1 ? `, under ${lead[1].names} CFPB names` : ""}`
     : `${short(top[level.key])} leads with ${pct0(top.complaint_count / total)} of these complaints`;
   // Going up clears the deeper levels; clicking a row goes one level down.
   const goTo = (d) => { for (let i = d; i < 3; i++) g[i].set(""); };
   const pick = (row) => { if (depth < 3) g[depth].set(filters.oneOf(row[level.key])); };
   return (
     <Card wide title={title} loading={data.loading}
-          sub={`Complaints by ${level.label.toLowerCase()}${depth ? " in " + path[depth - 1] : ""}, ${period}`}
+          sub={`Complaints by ${depth ? level.label.toLowerCase() + " in " + path[depth - 1] : "CFPB product name (older and newer names listed separately)"}, ${period}`}
           nline={nLine(data.rows.reduce((t, r) => t + r.complaint_count, 0), period, depth ? `complaints in these ${data.rows.length} rows` : "complaints")}
           note={(depth < 3 ? `Click a row to see its ${LEVELS[depth + 1].label.toLowerCase()}s. Click a step in the path to go back up. ` : "The deepest level. Click a step in the path to go back up. ")
             + 'The CFPB renamed its products and issues over time, so similar names are older and newer labels for the same thing: for example "Credit reporting" (Oct 2012 – Apr 2017), "Credit reporting, credit repair services, or other personal consumer reports" (Apr 2017 – Aug 2023) and "Credit reporting or other personal consumer reports" (since Aug 2023).'}>

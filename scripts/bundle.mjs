@@ -34,7 +34,10 @@ if (js.includes('window.__TABLE_FILES__ = {};')) {
 // Recolor it navy (#0B2545) to match the dashboard's header bar.
 const css = 'docs/assets/site.css';
 const before = fs.readFileSync(css, 'utf8');
-const after = before.replace(/(\.dash-nav\{[^}]*?background:)#000\b/g, '$1#0B2545');
+let after = before.replace(/(\.dash-nav\{[^}]*?background:)#000\b/g, '$1#0B2545');
+// Its page switcher repeats the dashboard's own page tabs and leaves an empty strip above them, so
+// hide it. The start page stays one click away: the "CFPB Consumer Complaints" title links to it.
+if (!after.includes('/* hide dash-nav */')) after += '\n/* hide dash-nav */ .dash-nav{display:none!important}\n';
 fs.writeFileSync(css, after);
 console.log(after !== before ? 'top bar recolored navy' : 'WARNING: top bar color not found in site.css');
 
