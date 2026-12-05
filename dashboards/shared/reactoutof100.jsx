@@ -1,8 +1,11 @@
-// "Out of 100 people like you": horizontal 100% stacked bars (React layer), each split into Money
-// back / A fix / No relief. Orange shades for money and fix, light gray for no relief. Shares and
-// counts come from the Malloy measures pct_monetary, pct_fix, pct_no_relief, monetary_count,
-// fix_count, no_relief_count and finished_count; the page only rounds them to whole people.
-// Used by the Should I File? page. Hover card in the same style as the Model Evaluation charts.
+// Horizontal 100% stacked bars (React layer), each split into Money back / A fix / No relief, shown
+// as people out of 100. Orange shades for money and fix, light gray for no relief. Used twice on the
+// Should I File? page: "Relief by product" (one bar per product category, with a dashed line at the
+// average relief rate and "X of 100 got relief" next to each bar) and "Out of 100 people like you".
+// Shares and counts come from the Malloy measures pct_monetary, pct_fix, pct_no_relief,
+// monetary_count, fix_count, no_relief_count and finished_count; the page only rounds them to whole
+// people, so that each bar adds up to exactly 100. Every segment is labelled: inside when it is wide
+// enough, otherwise just above the bar. Hover card in the same style as the Model Evaluation charts.
 import React, { useState } from "react";
 import { C, fmtPct, fmtInt } from "./ui.jsx";
 
@@ -11,10 +14,10 @@ const PARTS = [
   { key: "fix", label: "A fix", color: "#F4CF86", text: C.text },
   { key: "no_relief", label: "No relief", color: "#E3E6EA", text: C.text },
 ];
-const LABEL = 170;
+const INSIDE = 7;      // segments of at least 7 people carry their label inside
 
-// Out of 100, rounded so the three parts always add up to 100 (largest remainder).
-function people(row) {
+// Out of 100, rounded so the three parts always add up to exactly 100 (largest remainder).
+export function people(row) {
   const raw = PARTS.map((p) => (row[`pct_${p.key}`] || 0) * 100);
   const out = raw.map(Math.floor);
   let left = 100 - out.reduce((t, x) => t + x, 0);
@@ -22,49 +25,66 @@ function people(row) {
   return out;
 }
 
-const CSS = `
+const css = (labelW, rightW) => `
 .oh { position: relative; font-size: 13px; }
-.oh-row { display: flex; align-items: center; height: 46px; }
-.oh-label { width: ${LABEL}px; flex: none; padding-right: 12px; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 14px; }
-.oh-bar { display: flex; flex: 1; height: 30px; border-radius: 4px; overflow: hidden; }
+.oh-row { display: flex; align-items: flex-end; height: 54px; }
+.oh-label { width: ${labelW}px; flex: none; padding: 0 12px 6px 0; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 14px; }
+.oh-track { position: relative; flex: 1; height: 30px; }
+.oh-bar { display: flex; height: 30px; border-radius: 4px; overflow: hidden; }
 .oh-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; cursor: pointer; transition: opacity .15s; }
-.oh-legend { display: flex; gap: 18px; margin: 6px 0 0 ${LABEL}px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; }
+.oh-out { position: absolute; bottom: 32px; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #9A6300; white-space: nowrap; pointer-events: none; }
+.oh-avg { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed ${C.ref}; pointer-events: none; }
+.oh-right { width: ${rightW}px; flex: none; padding: 0 0 6px 12px; box-sizing: border-box; font-size: 13px; color: ${C.text}; white-space: nowrap; }
+.oh-legend { display: flex; gap: 18px; margin: 10px 0 0 ${labelW}px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; align-items: center; }
 .oh-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+.oh-dash { display: inline-block; width: 18px; border-top: 2px dashed ${C.ref}; margin-right: 6px; vertical-align: middle; }
 .oh-card { position: absolute; z-index: 5; background: #fff; border: 1px solid ${C.border}; border-radius: 8px; box-shadow: 0 4px 14px rgba(11,37,69,.15);
-  padding: 10px 12px; font-size: 13px; line-height: 1.5; pointer-events: none; width: 250px; }
+  padding: 10px 12px; font-size: 13px; line-height: 1.5; pointer-events: none; width: 260px; }
 .oh-card b { font-size: 14px; }
 .oh-card .muted { color: ${C.sub}; }
 `;
 
-// bars: [{ name, row }] where row has the pct_ / _count measures and finished_count.
-export function OutOf100({ bars }) {
+// bars: [{ name, row }]; avg: share for a dashed line (optional); right: (row, people) => text after each bar (optional).
+export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWidth = 0 }) {
   const [hover, setHover] = useState(null);     // { bar, part, top, left }
   const h = hover && bars[hover.bar];
   const hp = hover && PARTS[hover.part];
   return (
     <>
-      <style>{CSS}</style>
+      <style>{css(labelWidth, right ? rightWidth : 0)}</style>
       <div className="oh" onMouseLeave={() => setHover(null)}>
         {bars.map(({ name, row }, b) => {
           const n = people(row);
+          const starts = n.map((_, i) => n.slice(0, i).reduce((t, x) => t + x, 0));
           return (
             <div className="oh-row" key={name}>
               <div className="oh-label">{name}</div>
-              <div className="oh-bar">
-                {PARTS.map((p, i) => n[i] > 0 && (
-                  <div key={p.key} className="oh-seg" style={{ width: `${n[i]}%`, background: p.color, color: p.text, opacity: hover && !(hover.bar === b && hover.part === i) ? 0.5 : 1 }}
-                    onMouseEnter={(e) => setHover({ bar: b, part: i, top: e.currentTarget.parentElement.parentElement.offsetTop + 34,
-                      left: e.currentTarget.offsetLeft + LABEL })}>
-                    {n[i] >= 6 ? n[i] : ""}
-                  </div>
+              <div className="oh-track">
+                <div className="oh-bar">
+                  {PARTS.map((p, i) => n[i] > 0 && (
+                    <div key={p.key} className="oh-seg" style={{ width: `${n[i]}%`, background: p.color, color: p.text,
+                      opacity: hover && !(hover.bar === b && hover.part === i) ? 0.5 : 1 }}
+                      onMouseEnter={(e) => setHover({ bar: b, part: i, top: e.currentTarget.closest(".oh-row").offsetTop + 58,
+                        left: labelWidth + e.currentTarget.offsetLeft })}>
+                      {n[i] >= INSIDE ? n[i] : ""}
+                    </div>
+                  ))}
+                </div>
+                {PARTS.map((p, i) => n[i] > 0 && n[i] < INSIDE && (
+                  <div key={p.key} className="oh-out" style={{ left: `${starts[i] + n[i] / 2}%` }}>{n[i]}</div>
                 ))}
+                {avg != null && <div className="oh-avg" style={{ left: `${avg * 100}%` }} />}
               </div>
+              {right && <div className="oh-right">{right(row, n)}</div>}
             </div>
           );
         })}
-        <div className="oh-legend">{PARTS.map((p) => <span key={p.key}><span className="oh-sw" style={{ background: p.color }} />{p.label}</span>)}</div>
+        <div className="oh-legend">
+          {PARTS.map((p) => <span key={p.key}><span className="oh-sw" style={{ background: p.color }} />{p.label}</span>)}
+          {avg != null && <span><span className="oh-dash" />{avgLabel}</span>}
+        </div>
         {hover && (
-          <div className="oh-card" style={{ top: hover.top, left: Math.min(hover.left, 700) }}>
+          <div className="oh-card" style={{ top: hover.top, left: Math.min(hover.left, 760) }}>
             <b>{h.name}</b> · {hp.label}<br />
             <b>{people(h.row)[hover.part]}</b> out of 100 ({fmtPct(h.row[`pct_${hp.key}`])})<br />
             <span className="muted">{fmtInt(h.row[`${hp.key}_count`])} of {fmtInt(h.row.finished_count)} finished complaints</span>

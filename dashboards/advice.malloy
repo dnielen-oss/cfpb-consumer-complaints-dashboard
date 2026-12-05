@@ -31,6 +31,15 @@ query: odds is like_yours_about -> {
     relief_count, monetary_count, fix_count, no_relief_count, pct_fix, pct_no_relief
 }
 
+#" Relief by product category for complaints like yours (shown before a Product is chosen): money back / a fix / no relief per category, sorted by relief rate
+query: by_category is like_yours_about -> {
+  group_by: product_group
+  aggregate:
+    finished_count, pct_relief
+    relief_count, monetary_count, fix_count, no_relief_count, pct_monetary, pct_fix, pct_no_relief
+  order_by: pct_relief desc
+}
+
 #" All complaints received January 2025 to October 2026 (no menus): the average to compare with, and the "All complaints" bar of the out-of-100 chart
 query: all_complaints is complaints -> {
   where: date_received >= @2025-01-01 and date_received < @2026-11-01
