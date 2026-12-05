@@ -56,10 +56,59 @@ query: advice_label is like_yours -> {
 #" Relief rate by filing channel for complaints like yours (for the "file online?" tip), with the About you menu
 query: by_channel is like_yours_about -> {
   group_by: channel_group
-  aggregate: finished_count, pct_relief
+  aggregate: finished_count, pct_relief, relief_count, monetary_count, fix_count, no_relief_count, pct_monetary, pct_fix, pct_no_relief
 }
 
 #" How reliable the advice is overall: how often Model B's "worth filing" under the consumer rule (consumer_cutoff) was right, vs. the average relief rate (what guessing would get), January 2025 - October 2026
 query: reliability is complaints -> {
   aggregate: advice_file_precision, eval_relief_rate, advice_file_count
+}
+
+#" Complaints received January 2025 to October 2026 narrowed by the Product and Issue menus (not Company), with the About you menu: the companies to compare for "Relief by company"
+source: like_product is complaints extend {
+  where:
+    date_received >= @2025-01-01 and date_received < @2026-11-01,
+    product ~ $PRODUCT,
+    issue ~ $ISSUE,
+    matches_about_you
+}
+
+#" Relief by company: the 10 companies with the most finished complaints for the chosen product (and issue), split into money back / a fix / no relief
+query: by_company is like_product -> {
+  group_by: company
+  aggregate: finished_count, pct_relief, relief_count, monetary_count, fix_count, no_relief_count, pct_monetary, pct_fix, pct_no_relief
+  order_by: finished_count desc
+  limit: 10
+}
+
+#" Relief by consumer group for complaints like yours (ignores the About you menu, to compare the groups): 62 or older (is_older_american), servicemember, veteran or military family (is_servicemember) and neither (is_untagged). A complaint tagged both ways counts in both groups.
+query: by_group is like_yours -> {
+  aggregate:
+    older_finished_count is finished_count { where: is_older_american }
+    older_relief_count is relief_count { where: is_older_american }
+    older_monetary_count is monetary_count { where: is_older_american }
+    older_fix_count is fix_count { where: is_older_american }
+    older_no_relief_count is no_relief_count { where: is_older_american }
+    older_pct_relief is relief_count { where: is_older_american } / finished_count { where: is_older_american }
+    older_pct_monetary is monetary_count { where: is_older_american } / finished_count { where: is_older_american }
+    older_pct_fix is fix_count { where: is_older_american } / finished_count { where: is_older_american }
+    older_pct_no_relief is no_relief_count { where: is_older_american } / finished_count { where: is_older_american }
+    service_finished_count is finished_count { where: is_servicemember }
+    service_relief_count is relief_count { where: is_servicemember }
+    service_monetary_count is monetary_count { where: is_servicemember }
+    service_fix_count is fix_count { where: is_servicemember }
+    service_no_relief_count is no_relief_count { where: is_servicemember }
+    service_pct_relief is relief_count { where: is_servicemember } / finished_count { where: is_servicemember }
+    service_pct_monetary is monetary_count { where: is_servicemember } / finished_count { where: is_servicemember }
+    service_pct_fix is fix_count { where: is_servicemember } / finished_count { where: is_servicemember }
+    service_pct_no_relief is no_relief_count { where: is_servicemember } / finished_count { where: is_servicemember }
+    neither_finished_count is finished_count { where: is_untagged }
+    neither_relief_count is relief_count { where: is_untagged }
+    neither_monetary_count is monetary_count { where: is_untagged }
+    neither_fix_count is fix_count { where: is_untagged }
+    neither_no_relief_count is no_relief_count { where: is_untagged }
+    neither_pct_relief is relief_count { where: is_untagged } / finished_count { where: is_untagged }
+    neither_pct_monetary is monetary_count { where: is_untagged } / finished_count { where: is_untagged }
+    neither_pct_fix is fix_count { where: is_untagged } / finished_count { where: is_untagged }
+    neither_pct_no_relief is no_relief_count { where: is_untagged } / finished_count { where: is_untagged }
 }

@@ -28,7 +28,10 @@ export function people(row) {
 const css = (labelW, rightW) => `
 .oh { position: relative; font-size: 13px; }
 .oh-row { display: flex; align-items: flex-end; height: 54px; }
-.oh-label { width: ${labelW}px; flex: none; padding: 0 12px 6px 0; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 14px; }
+.oh-label { width: ${labelW}px; flex: none; padding: 0 12px 6px 0; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 13px; line-height: 1.2; }
+.oh-row.faded .oh-label, .oh-row.faded .oh-right { color: ${C.sub}; }
+.oh-row.faded .oh-bar { opacity: .4; }
+.oh-row.hl .oh-label { font-weight: 700; }
 .oh-track { position: relative; flex: 1; height: 30px; }
 .oh-bar { display: flex; height: 30px; border-radius: 4px; overflow: hidden; }
 .oh-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; cursor: pointer; transition: opacity .15s; }
@@ -44,11 +47,13 @@ const css = (labelW, rightW) => `
 .oh-card .muted { color: ${C.sub}; }
 `;
 
-// bars: [{ name, row }]; avg: share for a dashed line (optional); right: (row, people) => text after each bar (optional).
-export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWidth = 0 }) {
+// bars: [{ name, row }]; avg: share for a dashed line (optional); right: (row, people) => text after each bar (optional);
+// highlight: the name of one bar to emphasize (the others fade).
+export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWidth = 0, highlight }) {
   const [hover, setHover] = useState(null);     // { bar, part, top, left }
   const h = hover && bars[hover.bar];
   const hp = hover && PARTS[hover.part];
+  const maxLeft = 300;      // keeps the card inside a half-width chart
   return (
     <>
       <style>{css(labelWidth, right ? rightWidth : 0)}</style>
@@ -57,7 +62,7 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
           const n = people(row);
           const starts = n.map((_, i) => n.slice(0, i).reduce((t, x) => t + x, 0));
           return (
-            <div className="oh-row" key={name}>
+            <div className={"oh-row" + (highlight ? (name === highlight ? " hl" : " faded") : "")} key={name}>
               <div className="oh-label">{name}</div>
               <div className="oh-track">
                 <div className="oh-bar">
@@ -84,7 +89,7 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
           {avg != null && <span><span className="oh-dash" />{avgLabel}</span>}
         </div>
         {hover && (
-          <div className="oh-card" style={{ top: hover.top, left: Math.min(hover.left, 760) }}>
+          <div className="oh-card" style={{ top: hover.top, left: Math.max(0, Math.min(hover.left, maxLeft)) }}>
             <b>{h.name}</b> · {hp.label}<br />
             <b>{people(h.row)[hover.part]}</b> out of 100 ({fmtPct(h.row[`pct_${hp.key}`])})<br />
             <span className="muted">{fmtInt(h.row[`${hp.key}_count`])} of {fmtInt(h.row.finished_count)} finished complaints</span>

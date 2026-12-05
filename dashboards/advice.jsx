@@ -5,7 +5,7 @@
 // page (consumer_cutoff in complaints.malloy: 50 for Credit Reporting, 30 for every other product):
 // "Better odds" when most complaints like yours score at or above it (advice_file_share >= 50%).
 import React from "react";
-import { PageShell, ErrorNote, useRows, useGoTo, usePicked, choices, C, fmtInt } from "./shared/ui.jsx";
+import { PageShell, ErrorNote, useRows, useGoTo, usePicked, choices, titleCase, C, fmtInt } from "./shared/ui.jsx";
 import { OutOf100, people } from "./shared/reactoutof100.jsx";   // 100% stacked bars, React layer
 
 const MIN_N = 100;
@@ -54,6 +54,12 @@ const CSS = `
 .sf-box.good h2 { color: #146C4C; }
 .sf-box p { margin: 0; font-size: 18px; color: ${C.text}; }
 .sf-box p .avg { color: ${C.sub}; }
+.sf-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+.sf-fact { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 14px 18px; }
+.sf-fact .v { font-size: 30px; font-weight: 800; color: ${C.text}; line-height: 1.1; }
+.sf-fact .v small { font-size: 16px; font-weight: 600; color: ${C.sub}; }
+.sf-fact .l { font-size: 14px; color: ${C.sub}; margin-top: 4px; }
+.sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .sf-chart .sub { margin: -4px 0 10px; font-size: 13px; color: ${C.sub}; }
 .sf-verdict { font-size: 44px; font-weight: 800; line-height: 1.1; margin: 0 0 12px; }
 .sf-verdict.good { color: #146C4C; }
@@ -78,21 +84,44 @@ const CSS = `
 .sf-dim { opacity: .5; }
 `;
 
-function Tip({ rows }) {
+// "Online vs. phone or mail": only when it holds for these complaints (both channels n >= 100 and a
+// gap of at least 5 points in the relief rate).
+function channels(rows) {
   const get = (g) => rows.find((r) => r.channel_group === g);
   const web = get("Digital (Web/App)"), mail = get("Phone & Mail");
   if (!web || !mail || web.finished_count < MIN_N || mail.finished_count < MIN_N) return null;
-  const diff = web.pct_relief - mail.pct_relief;
-  if (Math.abs(diff) < 0.05) return null;
-  return diff > 0
-    ? <div className="sf-tip"><b>Tip:</b> file online. {pct(web.pct_relief)} got relief online, {pct(mail.pct_relief)} by phone or mail.</div>
-    : <div className="sf-tip"><b>Tip:</b> file by phone or mail. {pct(mail.pct_relief)} got relief that way, {pct(web.pct_relief)} online.</div>;
+  return { web, mail, applies: Math.abs(web.pct_relief - mail.pct_relief) >= 0.05 };
 }
+
+function OnlineChart({ ch }) {
+  if (!ch || !ch.applies) return null;
+  return (
+    <section className="sf-chart">
+      <h3>Online vs. phone or mail</h3>
+      <OutOf100 bars={[{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }]}
+        labelWidth={140} rightWidth={150} right={(row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>} />
+    </section>
+  );
+}
+
+// Relief by consumer group: one row per group from the by_group query (columns older_..., service_..., neither_...).
+const GROUPS = [["older", "62 or older"], ["service", "Servicemember, veteran or military family"], ["neither", "Neither (no tag)"]];
+function groupRows(row) {
+  return GROUPS.map(([g, name]) => ({ name, row: {
+    finished_count: row[`${g}_finished_count`], relief_count: row[`${g}_relief_count`],
+    monetary_count: row[`${g}_monetary_count`], fix_count: row[`${g}_fix_count`], no_relief_count: row[`${g}_no_relief_count`],
+    pct_relief: row[`${g}_pct_relief`], pct_monetary: row[`${g}_pct_monetary`], pct_fix: row[`${g}_pct_fix`], pct_no_relief: row[`${g}_pct_no_relief`],
+  } })).filter((b) => b.row.finished_count > 0);
+}
+
+const reliefLabel = (row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>;
 
 export default function Dashboard({ givens }) {
   const odds = useRows("odds", givens);
   const all = useRows("all_complaints", givens);
   const cats = useRows("by_category", givens);
+  const groups = useRows("by_group", givens);
+  const comps = useRows("by_company", givens);
   const chan = useRows("by_channel", givens);
   const rel = useRows("reliability", givens);
   const lab = useRows("advice_label", givens);        // Model B's advice (consumer rule); ignores About you
@@ -103,55 +132,86 @@ export default function Dashboard({ givens }) {
   const n = v.finished_count || 0;
   const enough = n >= MIN_N;
   const productPicked = usePicked("PRODUCT").length > 0;
+  const company = usePicked("COMPANY")[0];
   const share = (lab.rows[0] || {}).advice_file_share;
   const ready = odds.ready && !odds.loading && lab.ready && !lab.loading && all.ready;
-  const reliefOf = (row) => { const p = people(row); return p[0] + p[1]; };    // people out of 100 who got relief
+  const reliefOf = (row) => { const p = people(row); return p[0] + p[1]; };    // out of 100 who got relief
+  const ch = channels(chan.rows);
+
+  // Relief by company: the top 10 by complaints, sorted by relief rate; the chosen company added if not among them.
+  let companyBars = comps.rows.map((c) => ({ name: titleCase(c.company), row: c }));
+  if (company && n > 0 && !comps.rows.some((c) => c.company === company)) companyBars.push({ name: titleCase(company), row: v });
+  companyBars = companyBars.filter((b) => b.row.finished_count > 0).sort((a, b) => b.row.pct_relief - a.row.pct_relief);
 
   let box = null;
   if (productPicked && !ready) box = <section className="sf-box"><p>Loading…</p></section>;
   else if (productPicked && !enough) box = (
-    <section className="sf-box none"><h2>Not enough similar complaints</h2><p>Only {fmtInt(n)} like yours since January 2025.</p></section>);
+    <section className="sf-box none"><h2>Not enough similar complaints</h2><p>Only {fmtInt(n)} since January 2025.</p></section>);
   else if (productPicked) {
     const good = share >= 0.5;
     box = (
       <section className={"sf-box " + (good ? "good" : "low")} aria-live="polite">
         <h2>{good ? "Better odds than most" : "Lower odds, still free to try"}</h2>
-        <p><b>{reliefOf(v)} of 100</b> people like you got relief <span className="avg">(average: {reliefOf(avg)})</span></p>
+        <p><b>{reliefOf(v)} of 100</b> similar complaints got relief <span className="avg">(average: {reliefOf(avg)})</span></p>
       </section>
     );
   }
 
+  const facts = ready && enough && (
+    <div className="sf-facts">
+      <div className="sf-fact"><div className="v">{reliefOf(v)} <small>of 100</small></div><div className="l">complaints got relief</div></div>
+      <div className="sf-fact"><div className="v">{people(v)[0]} <small>of 100</small></div><div className="l">got money back</div></div>
+      <div className="sf-fact"><div className="v">{ch ? <>{reliefOf(ch.web)} <small>vs. {reliefOf(ch.mail)}</small></> : "–"}</div>
+        <div className="l">Filed online: of 100 got relief, vs. by phone or mail</div></div>
+    </div>
+  );
+
   return (
     <PageShell current="advice" title="Should I file a complaint?" menus={["PRODUCT", "ISSUE", "COMPANY", "ABOUT_YOU"]}
-      intro="Pick your product and issue above to see what happened to people like you."
+      intro="Pick your product and issue above to see what happened to similar complaints."
       sortedMenus={{ ISSUE: "All issues", COMPANY: "All companies" }}
       labels={{ PRODUCT: "Product", ABOUT_YOU: "About you" }}
       fixedMenus={{ PRODUCT: PRODUCT_CHOICES, ABOUT_YOU: ABOUT_CHOICES }}
       footer={<>Data: <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">CFPB Consumer Complaint Database</a>, January 2025 – October 2026.</>}>
       <style>{CSS}</style>
-      <ErrorNote error={odds.error || cats.error} />
+      <ErrorNote error={odds.error || cats.error || groups.error || comps.error} />
 
-      {!productPicked ? (
-        <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
-          <h3>Relief by product</h3>
-          {cats.rows.length > 0 && all.ready
-            ? <OutOf100 bars={cats.rows.filter((c) => c.finished_count > 0).map((c) => ({ name: c.product_group, row: c }))}
-                avg={avg.pct_relief} avgLabel="Average relief rate" labelWidth={190} rightWidth={150}
-                right={(row, p) => <><b>{p[0] + p[1]}</b> of 100 got relief</>} />
-            : <p className="sub">Loading…</p>}
-        </section>
-      ) : <>
+      {!productPicked ? <>
+        {facts}
+        <div className="sf-pair">
+          <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
+            <h3>Relief by product</h3>
+            {cats.rows.length > 0 && all.ready
+              ? <OutOf100 bars={cats.rows.filter((c) => c.finished_count > 0).map((c) => ({ name: c.product_group, row: c }))}
+                  avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+              : <p className="sub">Loading…</p>}
+          </section>
+          <section className={"sf-chart" + (groups.loading ? " cf-loading" : "")}>
+            <h3>Relief by group</h3>
+            {groups.rows[0] && all.ready
+              ? <OutOf100 bars={groupRows(groups.rows[0])} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+              : <p className="sub">Loading…</p>}
+          </section>
+        </div>
+      </> : <>
         {box}
         {enough && ready && (
-          <section className={"sf-chart" + (odds.loading ? " cf-loading" : "")}>
-            <h3>Out of 100 people like you</h3>
+          <section className="sf-chart">
+            <h3>Out of 100 similar complaints</h3>
             <p className="sub">Based on {fmtInt(n)} similar complaints, Jan 2025 – Oct 2026</p>
-            <OutOf100 bars={[{ name: "Like you", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} />
+            <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} />
+          </section>
+        )}
+        {companyBars.length > 1 && all.ready && (
+          <section className={"sf-chart" + (comps.loading ? " cf-loading" : "")}>
+            <h3>Relief by company</h3>
+            <OutOf100 bars={companyBars} avg={avg.pct_relief} avgLabel="Average (all complaints)" labelWidth={260} rightWidth={130}
+              right={reliefLabel} highlight={company ? titleCase(company) : null} />
           </section>
         )}
       </>}
 
-      {enough && <Tip rows={chan.rows} />}
+      {enough && <OnlineChart ch={ch} />}
 
       <p className="sf-rel">
         Our advice was right {pct(r.advice_file_precision)} of the time when it said “better odds” (guessing: {pct(r.eval_relief_rate)}).{" "}
