@@ -7,6 +7,6 @@ import "eval_common.malloy"              // eval_categories and the KEY VIEW vie
 // eval_vega, eval_react and eval_plotly run exactly this query with exactly these menus,
 // so the only difference between the three pages is the visualization layer.
 
-#" Key view drawn with Vega-Lite: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy
+#" The key view drawn with Vega-Lite; every number in it is computed in Malloy.
 # artifact { title="Key View: Vega-Lite" }
 query: key_view is eval_categories -> precision_by_category

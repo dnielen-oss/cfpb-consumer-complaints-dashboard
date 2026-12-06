@@ -4,7 +4,7 @@
 // eval_plotly). No # artifact tag, so malloyyo treats it as an include, not a page.
 import "../complaints.malloy"            // bare import: the source and all the menu givens
 
-#" Evaluated complaints (finished, received January 2025 to October 2026) narrowed by the About you menu. Every product category stays: the Product category menu only highlights (picked), so the categories can be compared. Holds the KEY VIEW, precision by product category.
+#" Evaluated complaints (finished, received January 2025 to October 2026), narrowed by the About you menu. The Product category menu only highlights categories (picked), so all of them stay on the key view for comparison.
 source: eval_categories is complaints extend {
   where: is_evaluated, matches_about_you
 
@@ -27,7 +27,7 @@ source: eval_categories is complaints extend {
     a50_lift is a50_precision / eval_relief_rate
 
   view:
-    #" KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
+    #" The key view: precision and recall of Model A vs. Model B for each product category at the chosen cutoff, with the category's average relief rate and the hover-card extras (gap vs. the average, gap B vs. A, n, share told to file). picked is true for categories chosen in the Product category menu (all true when it is empty).
     precision_by_category is {
       group_by:
         product_group

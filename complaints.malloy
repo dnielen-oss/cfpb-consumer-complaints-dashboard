@@ -7,7 +7,7 @@
 //
 // Data: Option A. docs/cfpb_complaints.parquet: every complaint (19,170,856) with 13 of the
 // CFPB's columns, plus two model scores added by scripts/add_scores.mjs:
-//   score_a  Rule A (baseline): the 2023-2024 relief rate of the complaint's product, 0-100.
+//   score_a  Model A (baseline): the 2023-2024 relief rate of the complaint's product, 0-100.
 //   score_b  Model B: the 2023-2024 relief rate of the complaint's product + issue, adjusted by
 //            how much more or less often its company and its filing channel (online vs. phone,
 //            mail, referral) got relief in 2023-2024. 0-100 in steps of 5.
@@ -48,7 +48,7 @@ given:
 #" The raw complaint file, one row per complaint, exactly as stored (CFPB column names plus score_a and score_b). Not exported: use the complaints source, which hides the raw columns behind defined fields.
 source: complaints_table is duckdb.table('docs/cfpb_complaints.parquet')
 
-#" CFPB consumer complaints (Dec 2011 to Nov 2026): how often complaints get relief or a late response, by product, issue, company, state, channel and year, and how well two "is it worth filing?" models (Rule A vs. Model B) predict relief.
+#" CFPB consumer complaints (Dec 2011 to Nov 2026): how often complaints get relief or a late response, by product, issue, company, state, channel and year, and how well two "is it worth filing?" models (Model A vs. Model B) predict relief.
 #(agent) One row is one complaint. "Relief" always means is_relief (closed with monetary or non-monetary relief, or the older 'Closed with relief' code). For relief rates use pct_relief, which divides by FINISHED complaints only ("In progress" complaints have no outcome yet); never divide relief by complaint_count yourself.
 #(agent) To compare the two models use the model_a_* and model_b_* measures. They only count complaints received January 2025 to October 2026 that have an outcome (the evaluation period; the models learned from 2023-2024), and a complaint is "flagged as worth filing" when its score falls in $CUTOFF (default 50 or higher). Never compute precision, recall or accuracy yourself, and never report accuracy: a model that always says "don't file" is about 64% accurate and useless.
 #(agent) score_a and score_b are internal and are ranking scores, not probabilities: the models learned from 2023-2024, when relief was more common, so the scores run high. When asked how likely relief is, answer with pct_relief or a model's precision, not with a score.
@@ -179,7 +179,7 @@ source: complaints is complaints_table include {
     #" True for the complaints the models are graded on: received January 2025 to October 2026 and finished (not "In progress"). The models learned from 2023-2024, so they are never graded on complaints they learned from.
     is_evaluated is is_finished and date_received >= @2025-01-01 and date_received < @2026-11-01
 
-    #" True when Rule A (baseline) says "worth filing": the 2023-2024 relief rate of the complaint's product is in the cutoff range ($CUTOFF, default 50 or higher)
+    #" True when Model A (baseline) says "worth filing": the 2023-2024 relief rate of the complaint's product is in the cutoff range ($CUTOFF, default 50 or higher)
     is_flagged_a is score_a ~ $CUTOFF
 
     #" True when Model B says "worth filing": its score (product + issue, company and filing channel, learned from 2023-2024) is in the cutoff range ($CUTOFF, default 50 or higher)
@@ -277,8 +277,8 @@ source: complaints is complaints_table include {
     # label="Base relief rate" percent
     eval_relief_rate is count() { where: is_evaluated and is_relief } / eval_count
 
-    #" Evaluated complaints Rule A flags as worth filing
-    # label="Rule A: flagged" number="#,##0"
+    #" Evaluated complaints Model A flags as worth filing
+    # label="Model A: flagged" number="#,##0"
     model_a_flagged is count() { where: is_evaluated and is_flagged_a }
 
     #" Evaluated complaints Model B flags as worth filing
@@ -301,8 +301,8 @@ source: complaints is complaints_table include {
     # label="Model B recall" percent
     model_b_recall is count() { where: is_evaluated and is_flagged_b and is_relief } / count() { where: is_evaluated and is_relief }
 
-    #" F1 of Rule A: 2 x precision x recall / (precision + recall), one number that balances the two
-    # label="Rule A F1" number="0.00"
+    #" F1 of Model A: 2 x precision x recall / (precision + recall), one number that balances the two
+    # label="Model A F1" number="0.00"
     model_a_f1 is 2 * model_a_precision * model_a_recall / (model_a_precision + model_a_recall)
 
     #" F1 of Model B: 2 x precision x recall / (precision + recall), one number that balances the two
@@ -346,8 +346,8 @@ source: complaints is complaints_table include {
     # label="Got relief anyway" percent
     advice_skip_relief_rate is count() { where: is_evaluated and not is_advised_to_file and is_relief } / advice_skip_count
 
-    #" Share of evaluated complaints Rule A flags as worth filing
-    # label="Rule A: share flagged" percent
+    #" Share of evaluated complaints Model A flags as worth filing
+    # label="Model A: share flagged" percent
     model_a_flag_rate is model_a_flagged / eval_count
 
     #" Share of evaluated complaints Model B flags as worth filing
@@ -427,7 +427,7 @@ source: complaints is complaints_table include {
         top_5_companies is top_companies + { limit: 5 }
     }
 
-    #" Rule A vs. Model B side by side on the evaluation period: n, base relief rate, and each model's precision, recall, F1, lift, false hope and share flagged
+    #" Model A vs. Model B on the evaluation period (finished complaints, January 2025 to October 2026): each model's precision, recall, F1, lift and share told to file, with n and the average relief rate.
     model_scorecard is {
       aggregate:
         eval_count, eval_relief_rate

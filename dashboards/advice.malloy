@@ -22,7 +22,7 @@ source: like_yours_about is like_yours extend {
   where: matches_about_you
 }
 
-#" How complaints like yours turned out: relief rate, money back, on-time responses and how many finished complaints (with the About you menu)
+#" How often complaints like yours got relief (money back or a fix), for your product, issue and company, and optionally your age or military service.
 # artifact { title="Should I File?" }
 query: odds is like_yours_about -> {
   aggregate:

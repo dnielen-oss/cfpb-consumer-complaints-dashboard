@@ -84,7 +84,7 @@ source: evaluated is complaints extend {
     model_b_score is score_b
 }
 
-#" Model A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them
+#" The Model Evaluation page: which model, and at what cutoff, should power a public "Should I file?" tool.
 # artifact { title="Model Evaluation" }
 query: evaluation is evaluated -> model_scorecard + {
   aggregate:

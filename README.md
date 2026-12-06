@@ -106,7 +106,7 @@ place in it is saved in the URL. Menu choices also carry over when you switch pa
 ## Metric Definitions
 
 Every number on the dashboard comes from one of these measures in `complaints.malloy`. Model A is the
-simple rule (Rule A, score from the product only); Model B also uses the issue, the company and the
+simple rule (Model A, score from the product only); Model B also uses the issue, the company and the
 filing channel.
 
 | Question | Measure | Definition, including the catch |
