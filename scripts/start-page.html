@@ -1,0 +1,97 @@
+<!doctype html>
+<!-- The site's start page (docs/index.html). scripts/bundle.mjs copies this file over the start page
+     malloyyo generates, which lists every page with its long model description. Same look as the
+     dashboards: navy bar with the page tabs, 1240px column, white cards. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CFPB Consumer Complaints</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F6F7F9; color: #1A1F2B; line-height: 1.5;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: inherit; }
+  .top { background: #0B2545; color: #fff; }
+  .top-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: 62px; display: flex; align-items: stretch; gap: clamp(12px, 1.6vw, 28px); }
+  .brand { display: flex; align-items: center; font-size: 20px; font-weight: 700; white-space: nowrap; text-decoration: none; color: #fff; }
+  .tabs { display: flex; flex-wrap: nowrap; min-width: 0; }
+  .tabs a { display: flex; align-items: center; padding: 0 clamp(6px, 0.85vw, 13px); font-size: 16px; color: #C9D6E8; text-decoration: none; white-space: nowrap;
+    border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+  .tabs a:hover { color: #fff; }
+  main { max-width: 1240px; margin: 0 auto; padding: 36px 24px 48px; }
+  h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.2; }
+  .intro { margin: 0; font-size: 17px; color: #4B5563; max-width: 860px; }
+  h2 { margin: 40px 0 14px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4B5563; }
+  .grid { display: grid; gap: 16px; }
+  .main-two { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  .explore { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { display: block; background: #fff; border: 1px solid #D0D5DD; border-radius: 10px; padding: 18px 20px; text-decoration: none;
+    transition: border-color .15s, box-shadow .15s; }
+  .card:hover { border-color: #0B2545; box-shadow: 0 4px 14px rgba(11,37,69,.12); }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: #4B5563; font-size: 15px; }
+  .feature { border-top: 4px solid #E69F00; padding: 22px 24px; }
+  .feature h3 { font-size: 22px; }
+  .who { display: inline-block; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #7A5300; background: #FFF1D6; border-radius: 4px; padding: 1px 8px; }
+  .go { display: inline-block; margin-top: 12px; font-weight: 600; color: #0B2545; }
+  .tools { margin: 28px 0 0; font-size: 15px; color: #4B5563; }
+  .tools a { color: #0B2545; font-weight: 600; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 0 24px 40px; font-size: 13px; color: #4B5563; }
+  footer a { color: #0B2545; }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./">CFPB Consumer Complaints</a>
+  <nav class="tabs" aria-label="Pages">
+    <a href="./overview.html">Overview</a>
+    <a href="./companies.html">Companies</a>
+    <a href="./products.html">Products &amp; Issues</a>
+    <a href="./geography.html">Geography</a>
+    <a href="./response.html">Response &amp; Resolution</a>
+    <a href="./advice.html">Should I File?</a>
+    <a href="./evaluation.html">Model Evaluation</a>
+  </nav>
+</div></header>
+
+<main>
+  <h1>CFPB Consumer Complaints</h1>
+  <p class="intro">19.2 million complaints that consumers sent to the U.S. Consumer Financial Protection Bureau
+    about banks, credit bureaus, debt collectors and other financial companies, December 2011 to November 2026.</p>
+
+  <h2>Start here</h2>
+  <div class="grid main-two">
+    <a class="card feature" href="./advice.html">
+      <span class="who">For consumers</span>
+      <h3>Should I File?</h3>
+      <p>Pick your product, issue and company to see how often complaints like yours got money back or a fix.</p>
+      <span class="go">Open →</span>
+    </a>
+    <a class="card feature" href="./evaluation.html">
+      <span class="who">For a manager</span>
+      <h3>Model Evaluation</h3>
+      <p>Which model, and at what cutoff, should power a public “Should I file?” tool: Model A vs. Model B on precision, recall and lift.</p>
+      <span class="go">Open →</span>
+    </a>
+  </div>
+
+  <h2>Explore the complaints</h2>
+  <div class="grid explore">
+    <a class="card" href="./overview.html"><h3>Overview</h3><p>How many complaints, how often they end in relief, and how volume grew.</p></a>
+    <a class="card" href="./companies.html"><h3>Companies</h3><p>Who draws the most complaints, who gives relief, and who answers late.</p></a>
+    <a class="card" href="./products.html"><h3>Products &amp; Issues</h3><p>Drill from product down to sub-issue, and compare relief by issue.</p></a>
+    <a class="card" href="./geography.html"><h3>Geography</h3><p>Complaints per resident, relief by state, and each state’s top company.</p></a>
+    <a class="card" href="./response.html"><h3>Response &amp; Resolution</h3><p>How fast complaints reach companies, how they end, and who gets relief.</p></a>
+  </div>
+
+  <p class="tools">The Model Evaluation key view in three charting tools:
+    <a href="./eval_vega.html">Vega-Lite</a> · <a href="./eval_react.html">React</a> · <a href="./eval_plotly.html">Plotly</a></p>
+</main>
+
+<footer>
+  Data: the CFPB’s public <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">Consumer Complaint Database</a>.
+  Source code: <a href="https://github.com/dnielen-oss/cfpb-consumer-complaints-dashboard" target="_blank" rel="noreferrer">GitHub</a>.
+</footer>
+</body>
+</html>

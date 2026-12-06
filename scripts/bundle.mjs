@@ -68,3 +68,8 @@ for (const f of fs.readdirSync('docs').filter((f) => f.endsWith('.html'))) {
   if (out !== html) { fs.writeFileSync(p, out); reordered++; }
 }
 console.log(`pages put in tab order in ${reordered} HTML file(s)`);
+
+// Start page: replace malloyyo's generated list (every page with its long model description) with
+// the hand-written page in scripts/start-page.html, in the same style as the dashboards.
+fs.copyFileSync('scripts/start-page.html', 'docs/index.html');
+console.log('start page replaced');

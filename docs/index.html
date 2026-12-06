@@ -1,76 +1,97 @@
 <!doctype html>
+<!-- The site's start page (docs/index.html). scripts/bundle.mjs copies this file over the start page
+     malloyyo generates, which lists every page with its long model description. Same look as the
+     dashboards: navy bar with the page tabs, 1240px column, white cards. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CFPB Consumer Complaints</title>
-<link rel="stylesheet" href="./assets/site.css">
-
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #F6F7F9; color: #1A1F2B; line-height: 1.5;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: inherit; }
+  .top { background: #0B2545; color: #fff; }
+  .top-inner { max-width: 1240px; margin: 0 auto; padding: 0 24px; height: 62px; display: flex; align-items: stretch; gap: clamp(12px, 1.6vw, 28px); }
+  .brand { display: flex; align-items: center; font-size: 20px; font-weight: 700; white-space: nowrap; text-decoration: none; color: #fff; }
+  .tabs { display: flex; flex-wrap: nowrap; min-width: 0; }
+  .tabs a { display: flex; align-items: center; padding: 0 clamp(6px, 0.85vw, 13px); font-size: 16px; color: #C9D6E8; text-decoration: none; white-space: nowrap;
+    border-top: 3px solid transparent; border-bottom: 3px solid transparent; }
+  .tabs a:hover { color: #fff; }
+  main { max-width: 1240px; margin: 0 auto; padding: 36px 24px 48px; }
+  h1 { margin: 0 0 8px; font-size: 34px; line-height: 1.2; }
+  .intro { margin: 0; font-size: 17px; color: #4B5563; max-width: 860px; }
+  h2 { margin: 40px 0 14px; font-size: 14px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #4B5563; }
+  .grid { display: grid; gap: 16px; }
+  .main-two { grid-template-columns: repeat(auto-fit, minmax(360px, 1fr)); }
+  .explore { grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .card { display: block; background: #fff; border: 1px solid #D0D5DD; border-radius: 10px; padding: 18px 20px; text-decoration: none;
+    transition: border-color .15s, box-shadow .15s; }
+  .card:hover { border-color: #0B2545; box-shadow: 0 4px 14px rgba(11,37,69,.12); }
+  .card h3 { margin: 0 0 6px; font-size: 18px; }
+  .card p { margin: 0; color: #4B5563; font-size: 15px; }
+  .feature { border-top: 4px solid #E69F00; padding: 22px 24px; }
+  .feature h3 { font-size: 22px; }
+  .who { display: inline-block; margin-bottom: 8px; font-size: 12px; font-weight: 700; color: #7A5300; background: #FFF1D6; border-radius: 4px; padding: 1px 8px; }
+  .go { display: inline-block; margin-top: 12px; font-weight: 600; color: #0B2545; }
+  .tools { margin: 28px 0 0; font-size: 15px; color: #4B5563; }
+  .tools a { color: #0B2545; font-weight: 600; }
+  footer { max-width: 1240px; margin: 0 auto; padding: 0 24px 40px; font-size: 13px; color: #4B5563; }
+  footer a { color: #0B2545; }
+</style>
 </head>
 <body>
-<nav class="dash-nav"><a class="brand" href="./" title="Home" aria-label="Home"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 10.2 12 3.5l9 6.7"/><path d="M5.2 8.9V20h13.6V8.9"/><path d="M9.6 20v-6.2h4.8V20"/></svg></a><div class="dash-pick" data-open="0"><button type="button" aria-haspopup="menu" aria-expanded="false" title="All datasets and dashboards"><span class="lbl">dashboards</span><svg class="chev" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button><div class="panel" role="menu"><div class="list"><div class="grp" data-open="1"><div class="kids"><a class="leaf" href="./overview.html" title="Complaint volume, late responses, relief and public responses at a glance, by month and product category." data-find="  overview overview">Overview</a><a class="leaf" href="./companies.html" title="Which companies draw the most complaints, how often they give relief, and who answers late." data-find="  companies companies">Companies</a><a class="leaf" href="./products.html" title="Drill from product to sub-product, issue and sub-issue, and compare relief rates by issue." data-find="  products products &amp; issues">Products &amp; Issues</a><a class="leaf" href="./geography.html" title="Complaints per 100,000 residents, relief rates, and the most-complained-about company in each state." data-find="  geography geography">Geography</a><a class="leaf" href="./response.html" title="How fast complaints reach companies, how they are closed, and who gets relief." data-find="  response response &amp; resolution">Response &amp; Resolution</a><a class="leaf" href="./advice.html" title="How complaints like yours turned out: relief rate, money back, on-time responses and how many finished complaints (with the About you menu)" data-find="  advice should i file?">Should I File?</a><a class="leaf" href="./evaluation.html" title="Rule A vs. Model B side by side on the evaluation period: n, base relief rate, and each model's precision, recall, F1, lift, false hope and share flagged
-Model A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them" data-find="  evaluation model evaluation">Model Evaluation</a><a class="leaf" href="./eval_plotly.html" title="KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with Plotly: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_plotly key view: plotly">Key View: Plotly</a><a class="leaf" href="./eval_react.html" title="KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with React: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_react key view: react">Key View: React</a><a class="leaf" href="./eval_vega.html" title="KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with Vega-Lite: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy" data-find="  eval_vega key view: vega-lite">Key View: Vega-Lite</a></div></div></div></div></div></nav>
-<main class="index"><h1>CFPB Consumer Complaints</h1><ul><li><a href="./overview.html"><strong>Overview</strong><span>Complaint volume, late responses, relief and public responses at a glance, by month and product category.</span></a></li><li><a href="./companies.html"><strong>Companies</strong><span>Which companies draw the most complaints, how often they give relief, and who answers late.</span></a></li><li><a href="./products.html"><strong>Products &amp; Issues</strong><span>Drill from product to sub-product, issue and sub-issue, and compare relief rates by issue.</span></a></li><li><a href="./geography.html"><strong>Geography</strong><span>Complaints per 100,000 residents, relief rates, and the most-complained-about company in each state.</span></a></li><li><a href="./response.html"><strong>Response &amp; Resolution</strong><span>How fast complaints reach companies, how they are closed, and who gets relief.</span></a></li><li><a href="./advice.html"><strong>Should I File?</strong><span>How complaints like yours turned out: relief rate, money back, on-time responses and how many finished complaints (with the About you menu)</span></a></li><li><a href="./evaluation.html"><strong>Model Evaluation</strong><span>Rule A vs. Model B side by side on the evaluation period: n, base relief rate, and each model's precision, recall, F1, lift, false hope and share flagged
-Model A vs. Model B on the evaluated complaints at the chosen cutoff: n, average relief rate, precision, recall, F1, lift, false hope and share told to file, plus the counts behind them</span></a></li><li><a href="./eval_plotly.html"><strong>Key View: Plotly</strong><span>KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with Plotly: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy</span></a></li><li><a href="./eval_react.html"><strong>Key View: React</strong><span>KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with React: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy</span></a></li><li><a href="./eval_vega.html"><strong>Key View: Vega-Lite</strong><span>KEY VIEW: precision (and recall, with the relief cases each model finds) of Model A vs. Model B per product category at the chosen cutoff, sorted by Model B's precision, with each category's average relief rate (what guessing gets) and the tooltip extras: gap vs. the average, gap B vs. A, n, and the share of complaints each model tells to file. picked = the category is chosen in the Product category menu (all true when the menu is empty).
-Key view drawn with Vega-Lite: precision by product category, Model A vs. Model B, with the average relief rate and the tooltip extras (gap vs. average, gap B vs. A, n, share told yes), all computed in Malloy</span></a></li></ul></main>
-<script>
-(function(){
-  var p=document.querySelector('.dash-pick'); if(!p) return;
-  var btn=p.querySelector(':scope>button'), inp=p.querySelector('.filter input');
-  var grps=[].slice.call(p.querySelectorAll('.grp'));
-  var none=p.querySelector('.empty');
-  // How the page rendered: which branch holds the dashboard you are on. A
-  // cleared search restores this rather than whatever the search expanded.
-  var init=grps.map(function(g){return g.dataset.open==='1';});
-  function setOpen(g,on){
-    g.dataset.open=on?'1':'0';
-    var b=g.querySelector('.branch'); if(b) b.setAttribute('aria-expanded',on?'true':'false');
-  }
-  function openState(on){
-    p.dataset.open=on?'1':'0';
-    btn.setAttribute('aria-expanded',on?'true':'false');
-    if(!on&&inp){inp.value='';apply('');}
-    if(on&&inp){inp.focus();}
-  }
-  function apply(q){
-    q=q.trim().toLowerCase();
-    var hits=0;
-    grps.forEach(function(g,i){
-      var ds=g.dataset.ds||'', dsHit=!!q&&ds.indexOf(q)>=0;
-      var any=false;
-      [].slice.call(g.querySelectorAll('.leaf')).forEach(function(a){
-        var hit=!q||dsHit||(a.dataset.find||'').indexOf(q)>=0;
-        a.style.display=hit?'':'none'; if(hit){any=true;hits++;}
-      });
-      g.style.display=any?'':'none';
-      // While searching, everything that survived is open; with the box empty,
-      // back to how the page rendered.
-      setOpen(g,q?any:init[i]);
-    });
-    if(none) none.hidden=!q||hits>0;
-  }
-  btn.addEventListener('click',function(e){e.stopPropagation();openState(p.dataset.open!=='1');});
-  grps.forEach(function(g){
-    var b=g.querySelector('.branch'); if(!b) return;
-    b.addEventListener('click',function(e){
-      e.stopPropagation();
-      setOpen(g,g.dataset.open!=='1');
-    });
-  });
-  if(inp){inp.addEventListener('input',function(){apply(inp.value);});
-          inp.addEventListener('click',function(e){e.stopPropagation();});}
-  // Chrome inside the panel is not a dismissal — padding and the filter row's
-  // margin used to bubble to the document handler and close the menu.
-  var panel=p.querySelector('.panel');
-  if(panel) panel.addEventListener('click',function(e){e.stopPropagation();});
-  document.addEventListener('click',function(){ if(p.dataset.open==='1') openState(false); });
-  document.addEventListener('keydown',function(e){ if(e.key==='Escape') openState(false); });
-})();
-</script>
+<header class="top"><div class="top-inner">
+  <a class="brand" href="./">CFPB Consumer Complaints</a>
+  <nav class="tabs" aria-label="Pages">
+    <a href="./overview.html">Overview</a>
+    <a href="./companies.html">Companies</a>
+    <a href="./products.html">Products &amp; Issues</a>
+    <a href="./geography.html">Geography</a>
+    <a href="./response.html">Response &amp; Resolution</a>
+    <a href="./advice.html">Should I File?</a>
+    <a href="./evaluation.html">Model Evaluation</a>
+  </nav>
+</div></header>
+
+<main>
+  <h1>CFPB Consumer Complaints</h1>
+  <p class="intro">19.2 million complaints that consumers sent to the U.S. Consumer Financial Protection Bureau
+    about banks, credit bureaus, debt collectors and other financial companies, December 2011 to November 2026.</p>
+
+  <h2>Start here</h2>
+  <div class="grid main-two">
+    <a class="card feature" href="./advice.html">
+      <span class="who">For consumers</span>
+      <h3>Should I File?</h3>
+      <p>Pick your product, issue and company to see how often complaints like yours got money back or a fix.</p>
+      <span class="go">Open →</span>
+    </a>
+    <a class="card feature" href="./evaluation.html">
+      <span class="who">For a manager</span>
+      <h3>Model Evaluation</h3>
+      <p>Which model, and at what cutoff, should power a public “Should I file?” tool: Model A vs. Model B on precision, recall and lift.</p>
+      <span class="go">Open →</span>
+    </a>
+  </div>
+
+  <h2>Explore the complaints</h2>
+  <div class="grid explore">
+    <a class="card" href="./overview.html"><h3>Overview</h3><p>How many complaints, how often they end in relief, and how volume grew.</p></a>
+    <a class="card" href="./companies.html"><h3>Companies</h3><p>Who draws the most complaints, who gives relief, and who answers late.</p></a>
+    <a class="card" href="./products.html"><h3>Products &amp; Issues</h3><p>Drill from product down to sub-issue, and compare relief by issue.</p></a>
+    <a class="card" href="./geography.html"><h3>Geography</h3><p>Complaints per resident, relief by state, and each state’s top company.</p></a>
+    <a class="card" href="./response.html"><h3>Response &amp; Resolution</h3><p>How fast complaints reach companies, how they end, and who gets relief.</p></a>
+  </div>
+
+  <p class="tools">The Model Evaluation key view in three charting tools:
+    <a href="./eval_vega.html">Vega-Lite</a> · <a href="./eval_react.html">React</a> · <a href="./eval_plotly.html">Plotly</a></p>
+</main>
+
+<footer>
+  Data: the CFPB’s public <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">Consumer Complaint Database</a>.
+  Source code: <a href="https://github.com/dnielen-oss/cfpb-consumer-complaints-dashboard" target="_blank" rel="noreferrer">GitHub</a>.
+</footer>
 </body>
 </html>
