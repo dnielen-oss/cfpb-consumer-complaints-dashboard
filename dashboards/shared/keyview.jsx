@@ -117,7 +117,7 @@ export function LayerPage({ current, layer, title, loading, children }) {
 export function keyViewTitle(rows) {
   const nonCR = rows.filter((r) => r.product_group !== "Credit Reporting");
   if (nonCR.length && nonCR.every((r) => !r.model_a_flagged && r.model_b_flagged))
-    return "Outside Credit Reporting, Only Model B Ever Says Yes, and It Is Right Well Above the Average";
+    return "Outside of Credit Reporting, Only Model B Ever Says Yes, and It Is Right Well Above the Average";
   if (rows.length && rows.every((r) => r.model_b_flagged && (!r.model_a_flagged || r.model_b_precision > r.model_a_precision)))
     return "Model B Is Right More Often Than Model A in Every Product Category";
   return "Precision by Product Category";

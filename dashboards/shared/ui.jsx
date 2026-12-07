@@ -102,6 +102,11 @@ html, body { background: ${C.bg} !important; color: ${C.text}; margin: 0; }
 .cf-card h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; color: ${C.text}; }
 .cf-sub { margin: 0 0 12px; font-size: 13px; color: ${C.sub}; line-height: 1.45; }
 .cf-nline { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
+/* A small plain-words hint under a menu's label (e.g. what the Cutoff means). */
+.cf-fhint { font-size: 11.5px; color: ${C.sub}; margin: -1px 0 3px; }
+/* malloyyo's menu grid aligns to the top. On a page where a menu has a hint (all its menus are
+   plain dropdowns), align to the bottom so the dropdowns stay in one line. */
+.cf-controls.cf-hinted > div > div { align-items: end !important; }
 .cf-note { margin: 10px 0 0; font-size: 12px; color: ${C.sub}; line-height: 1.45; }
 /* The floating hover card: same look as the cards on Should I File? and Model Evaluation. */
 .cf-hover { position: absolute; z-index: 20; background: #fff; border: 1px solid ${C.border}; border-radius: 8px; box-shadow: 0 4px 14px rgba(11,37,69,.15);
@@ -183,7 +188,7 @@ function SortedSelect({ name, emptyText, label }) {
 
 // A dropdown with a fixed list of choices: no query runs, so it shows at once. options are
 // {value, text}, where value is the filter expression (see choices() below, or e.g. "[50 to 100]").
-function FixedSelect({ name, options, label }) {
+function FixedSelect({ name, options, label, hint }) {
   const { value, set } = useGiven(name);
   const opts = [...options];
   if (value && !opts.some((o) => o.value === value)) {          // keep a value from the URL selectable
@@ -193,6 +198,7 @@ function FixedSelect({ name, options, label }) {
   return (
     <label style={{ fontSize: 13, display: "inline-block" }}>
       <div className="cf-flabel">{label || name}</div>
+      {hint && <div className="cf-fhint">{hint}</div>}
       <select value={value ?? ""} onChange={(e) => set(e.target.value)}>
         {opts.map((o) => <option key={o.value} value={o.value}>{o.text}</option>)}
       </select>
@@ -241,7 +247,7 @@ const PLACEHOLDERS = { COMPANY: "Any company", ABOUT_YOU: "Optional" };
 
 // labels: per-page menu captions ({ ABOUT_YOU: "Consumer group" }); fixedMenus: menus with a fixed
 // list of {value, text} choices, where value is the filter expression (e.g. CUTOFF "[50 to 100]").
-export function PageShell({ current, title, kicker, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, labels = {}, fixedMenus = {}, footer, children }) {
+export function PageShell({ current, title, kicker, intro, extraFilters, menus = DEFAULT_MENUS, sortedMenus = {}, labels = {}, fixedMenus = {}, hints = {}, footer, children }) {
   return (
     <div className="cf-page">
       <style>{CSS}</style>
@@ -252,9 +258,9 @@ export function PageShell({ current, title, kicker, intro, extraFilters, menus =
         </div>
         </div>
         {menus.length > 0 && <div className="cf-filters"><div className="cf-filters-inner">
-          <div className="cf-controls"><Controls>
+          <div className={"cf-controls" + (Object.keys(hints).length ? " cf-hinted" : "")}><Controls>
             {menus.map((name) => fixedMenus[name]
-              ? <FixedSelect key={name} name={name} options={fixedMenus[name]} label={labels[name]} />
+              ? <FixedSelect key={name} name={name} options={fixedMenus[name]} label={labels[name]} hint={hints[name]} />
               : sortedMenus[name]
               ? <SortedSelect key={name} name={name} emptyText={sortedMenus[name]} label={labels[name]} />
               : <Given key={name} name={name} {...(labels[name] ? { label: labels[name] } : {})} {...(PLACEHOLDERS[name] ? { placeholder: PLACEHOLDERS[name] } : {})} />)}

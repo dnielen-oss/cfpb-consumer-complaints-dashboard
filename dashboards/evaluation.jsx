@@ -159,7 +159,7 @@ function recommendation(o, checkRows) {
     ? <>Model B is right <b>{pct0(o.b50_precision)}</b> of the time it says “file”; Model A, {pct0(o.a50_precision)}.</>
     : <>Model B is right {pct0(o.b50_precision)} of the time it says “file”; Model A, {pct0(o.a50_precision)}.</>);
   if (cr) items.push(<>Credit reporting: at cutoff 30 Model B barely beats guessing (<b>{times(cr.b30_lift)}</b>), so keep 50.</>);
-  if (big) items.push(<>Other products: cutoff 30 finds far more relief cases ({big.product_group}: {pct0(big.b50_recall)} → <b>{pct0(big.b30_recall)}</b>).</>);
+  if (big) items.push(<>Outside of credit reporting: cutoff 30 finds far more relief cases ({big.product_group}: {pct0(big.b50_recall)} → <b>{pct0(big.b30_recall)}</b>).</>);
   return <><h2>{heading}</h2><ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul></>;
 }
 const pct0 = (x) => (x == null || isNaN(x) ? "–" : `${Math.round(x * 100)}%`);
@@ -183,7 +183,7 @@ export default function Dashboard({ givens }) {
   const order = key.rows.map((r) => r.product_group);
   const nonCR = key.rows.filter((r) => r.product_group !== "Credit Reporting");
   const keyTitle = nonCR.length && nonCR.every((r) => !r.model_a_flagged && r.model_b_flagged)
-    ? "Outside credit reporting, only Model B helps"
+    ? "Outside of credit reporting, only Model B ever says “file”"
     : key.rows.length && key.rows.every((r) => r.model_b_flagged && (!r.model_a_flagged || r.model_b_precision > r.model_a_precision))
       ? "Model B is right more often in every category"
       : "Where each model wins or struggles";
@@ -201,7 +201,8 @@ export default function Dashboard({ givens }) {
       intro="Which model should power our public “Should I file?” tool, and at what cutoff?"
       menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]}
       labels={{ PRODUCT_GROUPS: "Product category", ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
-      fixedMenus={{ PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES }}>
+      fixedMenus={{ PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES }}
+      hints={{ CUTOFF: "How picky the advice is (higher = pickier)" }}>
       <style>{PAGE_CSS}</style>
 
       <div className="mc-models">
@@ -248,7 +249,7 @@ export default function Dashboard({ givens }) {
       <h2 className="ev-h">Where the models differ</h2>
       <div className="cf-grid">
         {/* b. How the threshold changes results */}
-        <Card wide title="Stricter cutoffs lose relief cases" sub="Each model at three cutoffs. Higher cutoff = pickier." loading={bars.loading}>
+        <Card wide title="Stricter cutoffs lose relief cases" sub="The cutoff is how picky a model is: complaints scoring at or above it are told “yes, file”. A higher cutoff means fewer yeses." loading={bars.loading}>
           <ErrorNote error={bars.error} />
           <CutoffBars row={bars.rows[0]} />
         </Card>

@@ -1,4 +1,4 @@
-# Model B at a lower cutoff, outside credit reporting
+# Model B at a lower cutoff, outside of credit reporting
 
 Evaluation period only: finished complaints received January 2025 to October 2026.
 Computed December 3, 2026 with the model's own measures (`model_b_precision`, `model_b_recall`,
@@ -23,4 +23,4 @@ Reading: lowering the cutoff from 50 to 30 roughly doubles Model B's recall for 
 (14.8% to 29.9%) and Debt Collection (25.5% to 40.5%), while precision stays at 2.2-2.5x the base
 rate. For Credit Reporting the same change pushes lift down to 1.07x (almost no better than
 guessing), so a single low cutoff for everyone would not work: the lower cutoff only makes sense
-outside credit reporting.
+outside of credit reporting.

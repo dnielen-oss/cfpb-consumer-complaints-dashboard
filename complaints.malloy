@@ -185,7 +185,7 @@ source: complaints is complaints_table include {
     #" True when Model B says "worth filing": its score (product + issue, company and filing channel, learned from 2023-2024) is in the cutoff range ($CUTOFF, default 50 or higher)
     is_flagged_b is score_b ~ $CUTOFF
 
-    #" The fixed cutoff the consumer page ("Should I File?") uses for Model B: 50 for Credit Reporting, 30 for every other product category. Chosen on the Model Evaluation page (see notes/cutoff_numbers.md): outside credit reporting a cutoff of 30 roughly doubles recall while precision stays 2.2-2.5x the average relief rate; inside credit reporting 30 would bring lift down to about 1.07x. Fixed, so the consumer advice does not move with the cutoff slider.
+    #" The fixed cutoff the consumer page ("Should I File?") uses for Model B: 50 for Credit Reporting, 30 for every other product category. Chosen on the Model Evaluation page (see notes/cutoff_numbers.md): outside of credit reporting a cutoff of 30 roughly doubles recall while precision stays 2.2-2.5x the average relief rate; inside credit reporting 30 would bring lift down to about 1.07x. Fixed, so the consumer advice does not move with the cutoff slider.
     consumer_cutoff is product_group ? pick 50 when 'Credit Reporting' else 30
 
     #" True when Model B advises a consumer to file: its score is at or above consumer_cutoff (50 for Credit Reporting, 30 for every other product category). Empty before 2025, when there are no scores.
