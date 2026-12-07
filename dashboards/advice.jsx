@@ -1,6 +1,7 @@
 // Page 6: Should I File? (for consumers). Queries: advice.malloy. Shared pieces: shared/ui.jsx.
-// Deliberately short: one big answer, three numbers, one tip when it holds, one line about how
-// reliable the advice is. No model words here; the evaluation is on the Model Check page.
+// Deliberately short: one big answer, three numbers, a few charts, one line about how reliable the
+// advice is. No model words here; the evaluation is on the Model Evaluation page. (The "Relief by
+// group" chart was removed after user testing; the About you menu still filters every number.)
 // The label comes from Model B only, with the fixed consumer rule chosen on the Model Evaluation
 // page (consumer_cutoff in complaints.malloy: 50 for Credit Reporting, 30 for every other product):
 // "Better odds" when most complaints like yours score at or above it (advice_file_share >= 50%).
@@ -54,13 +55,15 @@ const CSS = `
 .sf-box.good h2 { color: #146C4C; }
 .sf-box p { margin: 0; font-size: 18px; color: ${C.text}; }
 .sf-box p .avg { color: ${C.sub}; }
-.cf-intro { font-size: 18px; color: ${C.text}; }
+.cf-intro { font-size: 22px; font-weight: 600; color: ${C.text}; }   /* the page's main instruction */
 .sf-facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
 .sf-fact { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 14px 18px; }
-.sf-fact .v { font-size: 30px; font-weight: 800; color: ${C.text}; line-height: 1.1; }
-.sf-fact .v small { font-size: 16px; font-weight: 600; color: ${C.sub}; }
+.sf-fact .v { font-size: 46px; font-weight: 800; color: ${C.text}; line-height: 1.05; }
+.sf-fact .v small { font-size: 20px; font-weight: 600; color: ${C.sub}; }
 .sf-fact .l { font-size: 14px; color: ${C.sub}; margin-top: 4px; }
-.sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+/* Section headings: smaller than the page title (30px), larger than the chart titles (16px). */
+.sf-h { margin: 10px 0 -4px; font-size: 21px; font-weight: 700; color: ${C.text}; }
 .sf-chart .n { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
 .sf-chart .sub { margin: -4px 0 10px; font-size: 13px; color: ${C.sub}; }
 .sf-verdict { font-size: 44px; font-weight: 800; line-height: 1.1; margin: 0 0 12px; }
@@ -112,22 +115,10 @@ function OnlineChart({ ch }) {
   );
 }
 
-// Relief by consumer group: one row per group from the by_group query (columns older_..., service_..., neither_...).
-const GROUPS = [["older", "62 or older"], ["service", "Servicemember, veteran or military family"], ["neither", "Neither (no tag)"]];
-function groupRows(row) {
-  return GROUPS.map(([g, name]) => ({ name, row: {
-    finished_count: row[`${g}_finished_count`], relief_count: row[`${g}_relief_count`],
-    monetary_count: row[`${g}_monetary_count`], fix_count: row[`${g}_fix_count`], no_relief_count: row[`${g}_no_relief_count`],
-    pct_relief: row[`${g}_pct_relief`], pct_monetary: row[`${g}_pct_monetary`], pct_fix: row[`${g}_pct_fix`], pct_no_relief: row[`${g}_pct_no_relief`],
-  } })).filter((b) => b.row.finished_count > 0);
-}
-
-
 export default function Dashboard({ givens }) {
   const odds = useRows("odds", givens);
   const all = useRows("all_complaints", givens);
   const cats = useRows("by_category", givens);
-  const groups = useRows("by_group", givens);
   const comps = useRows("by_company", givens);
   const chan = useRows("by_channel", givens);
   const rel = useRows("reliability", givens);
@@ -144,6 +135,7 @@ export default function Dashboard({ givens }) {
   const ready = odds.ready && !odds.loading && lab.ready && !lab.loading && all.ready;
   const reliefOf = (row) => { const p = people(row); return p[0] + p[1]; };    // out of 100 who got relief
   const ch = channels(chan.rows);
+  const showOnline = enough && ch && ch.applies;
 
   // Relief by company: the top 10 by complaints, sorted by relief rate; the chosen company added if not among them.
   let companyBars = comps.rows.map((c) => ({ name: titleCase(c.company), row: c }));
@@ -153,11 +145,6 @@ export default function Dashboard({ givens }) {
   // Action titles, from the numbers
   const catBars = byRelief(cats.rows.filter((c) => c.finished_count > 0).map((c) => ({ name: c.product_group, row: c })));
   const catTitle = catBars.length ? `${sentence(catBars[0].name)} complaints get relief most often` : "Relief by product";
-  const grpBars = groups.rows[0] ? byRelief(groupRows(groups.rows[0])) : [];
-  const lowGroups = grpBars.filter((b) => b.name !== "Neither (no tag)" && b.row.pct_relief < avg.pct_relief - 0.02).map((b) => b.name);
-  const grpTitle = lowGroups.length === 2 ? "Older consumers and servicemembers get relief less often"
-    : lowGroups[0] === "62 or older" ? "Older consumers get relief less often"
-    : lowGroups.length ? "Servicemembers get relief less often" : "Relief by group";
   const youVsAll = v.pct_relief - avg.pct_relief;
   const outTitle = youVsAll > 0.02 ? "Similar complaints get relief more often than average"
     : youVsAll < -0.02 ? "Similar complaints get relief less often than average" : "Similar complaints get relief about as often as average";
@@ -192,17 +179,21 @@ export default function Dashboard({ givens }) {
 
   return (
     <PageShell current="advice" title="Should I file a complaint?" menus={["PRODUCT", "ISSUE", "COMPANY", "ABOUT_YOU"]}
-      intro="↑ Pick your product and issue above to see what happened to similar complaints."
+      intro={productPicked ? undefined : "↑ Pick your product and issue above to see what happened to similar complaints."}
       sortedMenus={{ ISSUE: "All issues", COMPANY: "All companies" }}
       labels={{ PRODUCT: "Product", ABOUT_YOU: "About you" }}
       fixedMenus={{ PRODUCT: PRODUCT_CHOICES, ABOUT_YOU: ABOUT_CHOICES }}
       footer={<>Data: <a href="https://www.consumerfinance.gov/data-research/consumer-complaints/" target="_blank" rel="noreferrer">CFPB Consumer Complaint Database</a>, January 2025 – October 2026.</>}>
       <style>{CSS}</style>
-      <ErrorNote error={odds.error || cats.error || groups.error || comps.error} />
+      <ErrorNote error={odds.error || cats.error || comps.error} />
 
       {!productPicked ? <>
+        {facts && <h2 className="sf-h">At a glance</h2>}
         {facts}
-        <div className="sf-pair">
+        <h2 className="sf-h">How complaints turned out</h2>
+        {/* Relief by product and Online vs. phone or mail side by side; product alone (full width) when
+            the channel chart does not apply. */}
+        <div className={showOnline ? "sf-pair" : undefined}>
           <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
             <h3>{catTitle}</h3>
             {catBars.length > 0 && all.ready
@@ -210,16 +201,11 @@ export default function Dashboard({ givens }) {
                   <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} /></>
               : <p className="sub">Loading…</p>}
           </section>
-          <section className={"sf-chart" + (groups.loading ? " cf-loading" : "")}>
-            <h3>{grpTitle}</h3>
-            {grpBars.length > 0 && all.ready
-              ? <><OutOf100 bars={grpBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
-                  <NLine n={groups.rows[0].finished_count} /></>
-              : <p className="sub">Loading…</p>}
-          </section>
+          {showOnline && <OnlineChart ch={ch} />}
         </div>
       </> : <>
         {box}
+        {ready && enough && <h2 className="sf-h">What happened to similar complaints</h2>}
         {enough && ready && (
           <section className="sf-chart">
             <h3>{outTitle}</h3>
@@ -237,7 +223,7 @@ export default function Dashboard({ givens }) {
         )}
       </>}
 
-      {enough && <OnlineChart ch={ch} />}
+      {productPicked && enough && <OnlineChart ch={ch} />}
 
       <p className="sf-rel">
         Our advice was right {pct(r.advice_file_precision)} of the time when it said “better odds” (guessing: {pct(r.eval_relief_rate)}).{" "}
