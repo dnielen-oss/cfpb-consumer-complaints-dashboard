@@ -17,6 +17,9 @@ const PARTS = [
 const INSIDE = 7;      // segments of at least 7 people carry their label inside
 const HIDE = 3;        // segments under 3 people get no label (the hover card has the number)
 
+// Widths (label column, right column, legend indent) are set on each element, not in the CSS:
+// several charts share the page and the same class names, so a width in the CSS would follow
+// whichever chart rendered last.
 // Out of 100, rounded so the three parts always add up to exactly 100 (largest remainder).
 export function people(row) {
   const raw = PARTS.map((p) => (row[`pct_${p.key}`] || 0) * 100);
@@ -41,7 +44,7 @@ function outside(n, starts) {
 const css = (labelW, rightW) => `
 .oh { position: relative; font-size: 13px; }
 .oh-row { display: flex; align-items: flex-end; height: 54px; }
-.oh-label { width: ${labelW}px; flex: none; padding: 0 12px 6px 0; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 13px; line-height: 1.2; }
+.oh-label { flex: none; padding: 0 12px 6px 0; box-sizing: border-box; text-align: right; color: ${C.text}; font-size: 13px; line-height: 1.2; }
 .oh-row.faded .oh-label, .oh-row.faded .oh-right { color: ${C.sub}; }
 .oh-row.faded .oh-bar { opacity: .4; }
 .oh-row.hl .oh-label { font-weight: 700; }
@@ -50,8 +53,8 @@ const css = (labelW, rightW) => `
 .oh-seg { height: 100%; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 650; white-space: nowrap; overflow: hidden; cursor: pointer; transition: opacity .15s; }
 .oh-out { position: absolute; bottom: 32px; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #9A6300; white-space: nowrap; pointer-events: none; }
 .oh-avg { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed ${C.ref}; pointer-events: none; }
-.oh-right { width: ${rightW}px; flex: none; padding: 0 0 6px 12px; box-sizing: border-box; font-size: 13px; color: ${C.text}; white-space: nowrap; }
-.oh-legend { display: flex; gap: 18px; margin: 10px 0 0 ${labelW}px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; align-items: center; }
+.oh-right { flex: none; padding: 0 0 6px 12px; box-sizing: border-box; font-size: 13px; color: ${C.text}; white-space: nowrap; }
+.oh-legend { display: flex; gap: 18px; margin-top: 10px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; align-items: center; }
 .oh-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .oh-dash { display: inline-block; width: 18px; border-top: 2px dashed ${C.ref}; margin-right: 6px; vertical-align: middle; }
 .oh-card { position: absolute; z-index: 5; background: #fff; border: 1px solid ${C.border}; border-radius: 8px; box-shadow: 0 4px 14px rgba(11,37,69,.15);
@@ -76,7 +79,7 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
           const starts = n.map((_, i) => n.slice(0, i).reduce((t, x) => t + x, 0));
           return (
             <div className={"oh-row" + (highlight ? (name === highlight ? " hl" : " faded") : "")} key={name}>
-              <div className="oh-label">{name}</div>
+              <div className="oh-label" style={{ width: labelWidth }}>{name}</div>
               <div className="oh-track">
                 <div className="oh-bar">
                   {PARTS.map((p, i) => n[i] > 0 && (
@@ -93,11 +96,11 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
                 ))}
                 {avg != null && <div className="oh-avg" style={{ left: `${avg * 100}%` }} />}
               </div>
-              {right && <div className="oh-right">{right(row, n)}</div>}
+              {right && <div className="oh-right" style={{ width: rightWidth }}>{right(row, n)}</div>}
             </div>
           );
         })}
-        <div className="oh-legend">
+        <div className="oh-legend" style={{ marginLeft: labelWidth }}>
           {PARTS.map((p) => <span key={p.key}><span className="oh-sw" style={{ background: p.color }} />{p.label}</span>)}
           {avg != null && <span><span className="oh-dash" />{avgLabel}</span>}
         </div>

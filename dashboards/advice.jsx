@@ -61,7 +61,12 @@ const CSS = `
 .sf-fact .v { font-size: 46px; font-weight: 800; color: ${C.text}; line-height: 1.05; }
 .sf-fact .v small { font-size: 20px; font-weight: 600; color: ${C.sub}; }
 .sf-fact .l { font-size: 14px; color: ${C.sub}; margin-top: 4px; }
-.sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+/* Two charts side by side: equal-height cards (the grid stretches both to the taller one), and in
+   each card the chart and its n line are centered vertically below the title. */
+.sf-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: stretch; }
+.sf-pair > .sf-chart { display: flex; flex-direction: column; }
+.sf-body { display: flex; flex-direction: column; }
+.sf-pair .sf-body { flex: 1; justify-content: center; }
 /* Section headings: smaller than the page title (30px), larger than the chart titles (16px). */
 .sf-h { margin: 10px 0 -4px; font-size: 21px; font-weight: 700; color: ${C.text}; }
 .sf-chart .n { margin: 8px 0 0; font-size: 12px; color: ${C.sub}; }
@@ -108,9 +113,11 @@ function OnlineChart({ ch }) {
   return (
     <section className="sf-chart">
       <h3>{ch.web.pct_relief > ch.mail.pct_relief ? "Complaints filed online get relief more often" : "Complaints filed by phone or mail get relief more often"}</h3>
-      <OutOf100 bars={byRelief([{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }])}
-        labelWidth={140} rightWidth={150} right={reliefLabel} />
-      <NLine n={ch.web.finished_count + ch.mail.finished_count} />
+      <div className="sf-body">
+        <OutOf100 bars={byRelief([{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }])}
+          labelWidth={140} rightWidth={150} right={reliefLabel} />
+        <NLine n={ch.web.finished_count + ch.mail.finished_count} />
+      </div>
     </section>
   );
 }
@@ -196,22 +203,31 @@ export default function Dashboard({ givens }) {
         <div className={showOnline ? "sf-pair" : undefined}>
           <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
             <h3>{catTitle}</h3>
-            {catBars.length > 0 && all.ready
-              ? <><OutOf100 bars={catBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
-                  <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} /></>
-              : <p className="sub">Loading…</p>}
+            <div className="sf-body">
+              {catBars.length > 0 && all.ready
+                ? <><OutOf100 bars={catBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
+                    <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} /></>
+                : <p className="sub">Loading…</p>}
+            </div>
           </section>
           {showOnline && <OnlineChart ch={ch} />}
         </div>
       </> : <>
         {box}
         {ready && enough && <h2 className="sf-h">What happened to similar complaints</h2>}
+        {/* Similar complaints and Online vs. phone or mail side by side (as in the default view);
+            Similar complaints alone, full width, when the channel chart does not apply. */}
         {enough && ready && (
-          <section className="sf-chart">
-            <h3>{outTitle}</h3>
-            <OutOf100 bars={byRelief([{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }])} labelWidth={140} />
-            <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
-          </section>
+          <div className={showOnline ? "sf-pair" : undefined}>
+            <section className="sf-chart">
+              <h3>{outTitle}</h3>
+              <div className="sf-body">
+                <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} />
+                <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
+              </div>
+            </section>
+            {showOnline && <OnlineChart ch={ch} />}
+          </div>
         )}
         {companyBars.length > 1 && all.ready && (
           <section className={"sf-chart" + (comps.loading ? " cf-loading" : "")}>
@@ -223,7 +239,6 @@ export default function Dashboard({ givens }) {
         )}
       </>}
 
-      {productPicked && enough && <OnlineChart ch={ch} />}
 
       <p className="sf-rel">
         Our advice was right {pct(r.advice_file_precision)} of the time when it said “better odds” (guessing: {pct(r.eval_relief_rate)}).{" "}
