@@ -7,7 +7,7 @@
 // "Better odds" when most complaints like yours score at or above it (advice_file_share >= 50%).
 import React from "react";
 import { PageShell, ErrorNote, useRows, useGoTo, usePicked, choices, titleCase, C, fmtInt } from "./shared/ui.jsx";
-import { OutOf100, people } from "./shared/reactoutof100.jsx";   // 100% stacked bars, React layer
+import { OutOf100, OutOf100Legend, people } from "./shared/reactoutof100.jsx";   // 100% stacked bars, React layer
 
 const MIN_N = 100;
 
@@ -113,11 +113,12 @@ function OnlineChart({ ch }) {
   return (
     <section className="sf-chart">
       <h3>{ch.web.pct_relief > ch.mail.pct_relief ? "Complaints filed online get relief more often" : "Complaints filed by phone or mail get relief more often"}</h3>
+      <OutOf100Legend labelWidth={140} />
       <div className="sf-body">
         <OutOf100 bars={byRelief([{ name: "Filed online", row: ch.web }, { name: "Phone or mail", row: ch.mail }])}
-          labelWidth={140} rightWidth={150} right={reliefLabel} />
-        <NLine n={ch.web.finished_count + ch.mail.finished_count} />
+          labelWidth={140} rightWidth={150} right={reliefLabel} legend={false} />
       </div>
+      <NLine n={ch.web.finished_count + ch.mail.finished_count} />
     </section>
   );
 }
@@ -203,12 +204,13 @@ export default function Dashboard({ givens }) {
         <div className={showOnline ? "sf-pair" : undefined}>
           <section className={"sf-chart" + (cats.loading ? " cf-loading" : "")}>
             <h3>{catTitle}</h3>
+            <OutOf100Legend avg={0} avgLabel="Average" labelWidth={150} />
             <div className="sf-body">
               {catBars.length > 0 && all.ready
-                ? <><OutOf100 bars={catBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} />
-                    <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} /></>
+                ? <OutOf100 bars={catBars} avg={avg.pct_relief} avgLabel="Average" labelWidth={150} rightWidth={130} right={reliefLabel} legend={false} />
                 : <p className="sub">Loading…</p>}
             </div>
+            {catBars.length > 0 && all.ready && <NLine n={catBars.reduce((t, b) => t + b.row.finished_count, 0)} />}
           </section>
           {showOnline && <OnlineChart ch={ch} />}
         </div>
@@ -221,10 +223,11 @@ export default function Dashboard({ givens }) {
           <div className={showOnline ? "sf-pair" : undefined}>
             <section className="sf-chart">
               <h3>{outTitle}</h3>
+              <OutOf100Legend labelWidth={140} />
               <div className="sf-body">
-                <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} rightWidth={150} right={reliefLabel} />
-                <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
+                <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} rightWidth={150} right={reliefLabel} legend={false} />
               </div>
+              <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
             </section>
             {showOnline && <OnlineChart ch={ch} />}
           </div>

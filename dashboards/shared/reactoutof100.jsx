@@ -54,7 +54,7 @@ const css = (labelW, rightW) => `
 .oh-out { position: absolute; bottom: 32px; transform: translateX(-50%); font-size: 12px; font-weight: 700; color: #9A6300; white-space: nowrap; pointer-events: none; }
 .oh-avg { position: absolute; top: -6px; bottom: -6px; width: 0; border-left: 2px dashed ${C.ref}; pointer-events: none; }
 .oh-right { flex: none; padding: 0 0 6px 12px; box-sizing: border-box; font-size: 13px; color: ${C.text}; white-space: nowrap; }
-.oh-legend { display: flex; gap: 18px; margin-top: 10px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; align-items: center; }
+.oh-legend { display: flex; gap: 18px; margin: 0 0 14px; font-size: 13px; color: ${C.sub}; flex-wrap: wrap; align-items: center; }
 .oh-sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
 .oh-dash { display: inline-block; width: 18px; border-top: 2px dashed ${C.ref}; margin-right: 6px; vertical-align: middle; }
 .oh-card { position: absolute; z-index: 5; background: #fff; border: 1px solid ${C.border}; border-radius: 8px; box-shadow: 0 4px 14px rgba(11,37,69,.15);
@@ -65,7 +65,20 @@ const css = (labelW, rightW) => `
 
 // bars: [{ name, row }]; avg: share for a dashed line (optional); right: (row, people) => text after each bar (optional);
 // highlight: the name of one bar to emphasize (the others fade).
-export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWidth = 0, highlight }) {
+// The legend, directly under the chart's title and above the bars (moved there after user testing).
+// A page can draw it itself (legend={false} on OutOf100) to keep it under the title while the bars
+// are centered in a taller card.
+export function OutOf100Legend({ avg, avgLabel, labelWidth = 170 }) {
+  return (
+    <div className="oh-legend" style={{ marginLeft: labelWidth }}>
+      <style>{css(labelWidth, 0)}</style>
+      {PARTS.map((p) => <span key={p.key}><span className="oh-sw" style={{ background: p.color }} />{p.label}</span>)}
+      {avg != null && <span><span className="oh-dash" />{avgLabel}</span>}
+    </div>
+  );
+}
+
+export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWidth = 0, highlight, legend = true }) {
   const [hover, setHover] = useState(null);     // { bar, part, top, left }
   const h = hover && bars[hover.bar];
   const hp = hover && PARTS[hover.part];
@@ -74,6 +87,7 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
     <>
       <style>{css(labelWidth, right ? rightWidth : 0)}</style>
       <div className="oh" onMouseLeave={() => setHover(null)}>
+        {legend && <OutOf100Legend avg={avg} avgLabel={avgLabel} labelWidth={labelWidth} />}
         {bars.map(({ name, row }, b) => {
           const n = people(row);
           const starts = n.map((_, i) => n.slice(0, i).reduce((t, x) => t + x, 0));
@@ -100,10 +114,6 @@ export function OutOf100({ bars, avg, avgLabel, right, labelWidth = 170, rightWi
             </div>
           );
         })}
-        <div className="oh-legend" style={{ marginLeft: labelWidth }}>
-          {PARTS.map((p) => <span key={p.key}><span className="oh-sw" style={{ background: p.color }} />{p.label}</span>)}
-          {avg != null && <span><span className="oh-dash" />{avgLabel}</span>}
-        </div>
         {hover && (
           <div className="oh-card" style={{ top: hover.top, left: Math.max(0, Math.min(hover.left, maxLeft)) }}>
             <b>{h.name}</b> · {hp.label}<br />
