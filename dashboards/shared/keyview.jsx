@@ -4,7 +4,24 @@
 // every number in the tooltip (gap vs. average, gap B vs. A, n, share told to file) is computed
 // in Malloy. Used by the Model Evaluation page and by eval_vega (the Vega-Lite layer).
 import React from "react";
-import { C, frame, readoutLayers, fmtPct, fmtInt, PageShell, useGoTo } from "./ui.jsx";
+import { C, frame, readoutLayers, fmtPct, fmtInt, PageShell, useGoTo, choices } from "./ui.jsx";
+
+// ── The menus of the Model Evaluation page, shared with the three key-view pages ──
+// Fixed choices (no query, so they show at once). The values are the data values the model filters on.
+export const CATEGORY_CHOICES = choices(["Banking & Cards", "Credit Reporting", "Debt Collection", "Loans & Mortgages", "Other Financial Services"], "All product categories");
+export const GROUP_CHOICES = choices(["62 or older", "Neither", "Servicemember, veteran or military family"], "All consumers");
+// One cutoff of three. Each value is the CUTOFF filter expression (score in [N to 100]).
+export const CUTOFF_CHOICES = [
+  { value: "[30 to 100]", text: "30" },
+  { value: "[50 to 100]", text: "50 (recommended)" },
+  { value: "[70 to 100]", text: "70" },
+];
+export const EVAL_MENUS = {
+  menus: ["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"],
+  labels: { PRODUCT_GROUPS: "Product category", ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" },
+  fixedMenus: { PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES },
+  hints: { CUTOFF: "How picky the advice is (higher = pickier)" },
+};
 
 export const A_COLOR = "#8F9BAD";     // Model A (neutral gray)
 export const B_COLOR = C.accent;      // Model B (the one accent color)
@@ -89,8 +106,7 @@ const LAYERS = [["eval_vega", "Vega-Lite"], ["eval_react", "React"], ["eval_plot
 export function LayerPage({ current, layer, title, loading, children }) {
   const goTo = useGoTo();
   return (
-    <PageShell current={current} title={`Key View in ${layer}`}
-      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]} sortedMenus={{ ABOUT_YOU: "Everyone" }}
+    <PageShell current={current} title={`Key View in ${layer}`} {...EVAL_MENUS}
       intro={<>The key view of the Model Evaluation page, drawn with {layer}. Same query and menus on all three pages:{" "}
         {LAYERS.map(([slug, name], i) => (
           <span key={slug}>{i > 0 && " · "}{slug === current ? <b>{name}</b>
@@ -117,8 +133,8 @@ export function LayerPage({ current, layer, title, loading, children }) {
 export function keyViewTitle(rows) {
   const nonCR = rows.filter((r) => r.product_group !== "Credit Reporting");
   if (nonCR.length && nonCR.every((r) => !r.model_a_flagged && r.model_b_flagged))
-    return "Outside of Credit Reporting, Only Model B Ever Says Yes, and It Is Right Well Above the Average";
+    return "Outside of credit reporting, only Model B ever says “file”";
   if (rows.length && rows.every((r) => r.model_b_flagged && (!r.model_a_flagged || r.model_b_precision > r.model_a_precision)))
-    return "Model B Is Right More Often Than Model A in Every Product Category";
-  return "Precision by Product Category";
+    return "Model B is right more often in every product category";
+  return "Right when it says yes, by product category";
 }

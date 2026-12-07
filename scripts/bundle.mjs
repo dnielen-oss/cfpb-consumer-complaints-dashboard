@@ -73,3 +73,17 @@ console.log(`pages put in tab order in ${reordered} HTML file(s)`);
 // the hand-written page in scripts/start-page.html, in the same style as the dashboards.
 fs.copyFileSync('scripts/start-page.html', 'docs/index.html');
 console.log('start page replaced');
+
+// Favicon: a navy square with an orange "C" (scripts/favicon.svg), declared on every page so the
+// browser does not ask the server for /favicon.ico (which GitHub Pages answers with a 404).
+fs.copyFileSync('scripts/favicon.svg', 'docs/favicon.svg');
+const ICON = '<link rel="icon" type="image/svg+xml" href="./favicon.svg">';
+let iconed = 0;
+for (const f of fs.readdirSync('docs').filter((f) => f.endsWith('.html'))) {
+  const p = 'docs/' + f;
+  const html = fs.readFileSync(p, 'utf8');
+  if (html.includes('rel="icon"')) continue;
+  fs.writeFileSync(p, html.replace('</head>', ICON + '\n</head>'));
+  iconed++;
+}
+console.log(`favicon declared in ${iconed} page(s)`);

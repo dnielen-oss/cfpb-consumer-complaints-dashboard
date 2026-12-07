@@ -26,7 +26,7 @@ function ToolLinks() {
     </p>
   );
 }
-import { A_COLOR, B_COLOR, modelScale } from "./shared/keyview.jsx";
+import { A_COLOR, B_COLOR, modelScale, EVAL_MENUS } from "./shared/keyview.jsx";
 import { ReactKeyView } from "./shared/reactkeyview.jsx";
 import { CutoffBars } from "./shared/reactcutoffbars.jsx";  // Model A and Model B at cutoffs 30, 50, 70   // the key view uses the React layer (Step 5b)
 
@@ -34,19 +34,9 @@ const pts = (x) => (x == null || isNaN(x) ? "–" : (x >= 0 ? "+" : "−") + Mat
 const f1 = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2));
 const times = (x) => (x == null || isNaN(x) ? "–" : Number(x).toFixed(2) + "×");
 
-// The cutoff menu holds a filter expression such as "[50 to 100]". The lower end is the cutoff.
-// Fixed menus (no query, so they show at once). The values are the data values the model filters on.
-const CATEGORY_CHOICES = choices(["Banking & Cards", "Credit Reporting", "Debt Collection", "Loans & Mortgages", "Other Financial Services"], "All product categories");
-const GROUP_CHOICES = choices(["62 or older", "Neither", "Servicemember, veteran or military family"], "All consumers");
-
-// The Cutoff menu: one choice of three. Each value is the CUTOFF filter expression (score in [N to 100]),
-// so the KPI cards and category charts work exactly as with the old two-handle slider.
-const CUTOFF_CHOICES = [
-  { value: "[30 to 100]", text: "30" },
-  { value: "[50 to 100]", text: "50 (recommended)" },
-  { value: "[70 to 100]", text: "70" },
-];
-
+// The menus (Product category, Consumer group, Cutoff) are defined in shared/keyview.jsx (EVAL_MENUS)
+// and shared with the three key-view pages. The cutoff menu holds a filter expression such as
+// "[50 to 100]"; the lower end is the cutoff.
 function useCutoff() {
   const { value } = useGiven("CUTOFF");
   const nums = String(value ?? "[50 to 100]").match(/\d+(\.\d+)?/g) || ["50"];
@@ -199,10 +189,7 @@ export default function Dashboard({ givens }) {
   return (
     <PageShell current="evaluation" title="Model Comparison"
       intro="Which model should power our public “Should I file?” tool, and at what cutoff?"
-      menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]}
-      labels={{ PRODUCT_GROUPS: "Product category", ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
-      fixedMenus={{ PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES }}
-      hints={{ CUTOFF: "How picky the advice is (higher = pickier)" }}>
+      {...EVAL_MENUS}>
       <style>{PAGE_CSS}</style>
 
       <div className="mc-models">
