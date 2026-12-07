@@ -16,7 +16,7 @@ At a cutoff of 50, Model B is right 51.0% of the time it says "file," compared t
 
 ### Strategic Business Recommendation
 
-I recommend Model B with a cutoff of 50 for credit reporting and 30 for all other products. For credit reporting, a cutoff of 30 would drop the lift to 1.07, no better than regular guessing. For other products, it raises the relief cases found from 26% to 41% in Debt Collection and from 15% to 30% in Banking and Cards, while staying more than twice as good as guessing. One limitation is that the models learned from years when relief was more common (48.6%), so the scores should be read as a ranking, not a probability. After rollout, I would check Model B's precision every month, because relief rates change from year to year.
+I recommend Model B with a cutoff of 50 for credit reporting and 30 for all other products. For credit reporting, a cutoff of 30 would drop the lift to 1.07, no better than regular guessing. For other products, it raises the relief cases found from 26% to 40% in Debt Collection and from 15% to 30% in Banking and Cards, while staying more than twice as good as guessing. One limitation is that the models learned from years when relief was more common (48.6%), so the scores should be read as a ranking, not a probability. After rollout, I would check Model B's precision every month, because relief rates change from year to year.
 
 ## Part 2: Technical & Design Reflection
 
