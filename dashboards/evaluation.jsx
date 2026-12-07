@@ -10,7 +10,7 @@
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
 import React from "react";
 import { useGiven } from "@malloyyo/dashboard";
-import { PageShell, Card, ErrorNote, Chart, useRows, useGoTo, frame, choices, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
+import { PageShell, Card, ErrorNote, Chart, useRows, useGoTo, usePicked, frame, choices, C, fmtPct, fmtInt, fmtShort } from "./shared/ui.jsx";
 
 // The three key-view pages are not in the tab bar, so this line is how visitors reach them.
 const TOOLS = [["eval_vega", "Vega-Lite"], ["eval_react", "React"], ["eval_plotly", "Plotly"]];
@@ -107,8 +107,8 @@ const PAGE_CSS = `
 /* The recommendation stands out: full orange border, very light orange background. */
 .cf-reco { background: #FFF8EB; border: 2px solid ${B_COLOR}; border-radius: 10px; padding: 16px 22px; font-size: 17px; line-height: 1.5; }
 .cf-reco h2 { font-size: 24px; font-weight: 750; margin: 0 0 6px; color: ${C.text}; }
+.cf-reco ul { list-style: disc; }
 .cf-reco li { font-size: 17px; }
-.cf-reco li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-head { display: flex; gap: 0; margin-bottom: 2px; }
 .cv-head > div { width: 520px; font-size: 13px; font-weight: 650; color: ${C.text}; padding-left: 44px; box-sizing: border-box; }
 .cv-pair { display: flex; flex-wrap: wrap; gap: 0 20px; }
@@ -189,6 +189,12 @@ export default function Dashboard({ givens }) {
       : "Where each model wins or struggles";
 
   const loadingFirst = !card.ready || (card.loading && n === 0);
+  // The n lines name the menu choices they follow, so a smaller n is never a surprise: the KPI
+  // cards follow Product category and Consumer group; the recommendation only Consumer group.
+  const group = usePicked("ABOUT_YOU")[0];
+  const cats = usePicked("PRODUCT_GROUPS");
+  const groupNote = group ? ` · Consumer group: ${group}` : "";
+  const catNote = cats.length ? ` · Product category: ${cats.join(", ")}` : "";
 
   return (
     <PageShell current="evaluation" title="Model Comparison"
@@ -227,7 +233,7 @@ export default function Dashboard({ givens }) {
           verdict={verdictFor("lift", k.model_b_lift, k.model_a_lift, aEmpty, bEmpty)}
           hoverText={`Lift: how many times more often its “file” is right than a guess.\nBenchmark: 1.00× (no better than guessing)\nn = ${fmtInt(n)} complaints evaluated`} />
       </div>}
-      {!none && <p className="cf-shared-n" style={{ margin: "2px 0 0" }}>At cutoff {cut} · n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: point at a card</p>}
+      {!none && <p className="cf-shared-n" style={{ margin: "2px 0 0" }}>At cutoff {cut} · n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026{catNote}{groupNote} · Benchmarks: point at a card</p>}
 
       {/* The recommendation, computed from the numbers */}
       <h2 className="ev-h">Our recommendation</h2>
@@ -236,7 +242,7 @@ export default function Dashboard({ givens }) {
           : none ? <p style={{ margin: 0 }}>No finished complaints match these menu choices. Try Clear filters.</p>
           : bEmpty ? <p style={{ margin: 0 }}>At a cutoff of {cut} Model B never says yes. Lower the cutoff.</p>
           : reco.rows[0] ? recommendation(reco.rows[0], check.rows) : <p style={{ margin: 0 }}>Loading…</p>}
-        <span className="small">Based on cutoff 50 · n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026 · both models learned only from 2023–2024</span>
+        <span className="small">Based on cutoff 50 · n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026{groupNote} · both models learned only from 2023–2024</span>
       </div>
 
       <h2 className="ev-h">Where the models differ</h2>
