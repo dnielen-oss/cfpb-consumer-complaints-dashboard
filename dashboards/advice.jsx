@@ -222,7 +222,7 @@ export default function Dashboard({ givens }) {
             <section className="sf-chart">
               <h3>{outTitle}</h3>
               <div className="sf-body">
-                <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} />
+                <OutOf100 bars={[{ name: "Your complaints", row: v }, { name: "All complaints", row: avg }]} labelWidth={140} rightWidth={150} right={reliefLabel} />
                 <NLine n={n} extra={` like yours (all complaints: ${fmtInt(avg.finished_count)})`} />
               </div>
             </section>

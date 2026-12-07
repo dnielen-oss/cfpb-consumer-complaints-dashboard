@@ -1,9 +1,10 @@
 // Dashboard 1: Model Evaluation (for a manager). Queries: evaluation.malloy. Shared: shared/ui.jsx,
 // shared/keyview.jsx. Decision-maker: a manager at a consumer-advice organization choosing which
 // model, and which cutoff, should power a public "Should I file?" tool.
-// Layout (Chapter 24), in the order a manager asks: the decision and, right under it, the
-// recommendation (three bullets computed from the numbers); a KPI strip (precision, recall, F1,
-// lift: Model B big, Model A and the gap; benchmark, question and n on hover); precision and recall
+// Layout (Chapter 24), simplified after user testing: the decision as the title, the two model cards,
+// "The scores" (four plain questions, Model B and Model A side by side, a verdict line; benchmark and
+// n on hover), "Our recommendation" (a heading and three one-line bullets computed from the numbers),
+// then "Where the models differ": precision and recall
 // at cutoffs 30, 50 and 70 (shared/reactcutoffbars.jsx); the key view, precision and recall by product category (React layer,
 // shared/reactkeyview.jsx, chosen in Step 5b).
 // Colors: Model A = neutral gray, Model B = the one accent color, benchmarks = dark.
@@ -52,23 +53,38 @@ function useCutoff() {
   return { low: Number(nums[0]), high: nums.length > 1 ? Number(nums[1]) : 100 };
 }
 
-// ── KPI card: label, Model B's value big, "Model A X · gap for B". The question, benchmark and n
-// are in the card's hover tooltip (title).
-function ModelKpi({ label, term, b, a, fmt, gap, aEmpty, bEmpty, hoverText, loading }) {
+// ── KPI card: a plain question, Model B and Model A side by side (same size, B first), one verdict
+// line computed from the numbers, and the technical term in small gray text at the bottom. The
+// benchmark and n are in the card's hover tooltip (title).
+function ModelKpi({ question, term, b, a, fmt, verdict, aEmpty, bEmpty, hoverText, loading }) {
   return (
-    <section className={"cf-card cf-kpi mk" + (loading ? " cf-loading" : "")} title={hoverText}>
-      <div className="mk-label">{label}</div>
+    <section className={"cf-card mk" + (loading ? " cf-loading" : "")} title={hoverText}>
+      <div className="mk-q">{question}</div>
+      <div className="mk-vals">
+        <div className="mk-val"><span className="cf-dot" style={{ background: B_COLOR }} />
+          {bEmpty ? <span className="mk-none">never says yes</span> : <b>{fmt(b)}</b>}<small>Model B</small></div>
+        <div className="mk-val"><span className="cf-dot" style={{ background: A_COLOR }} />
+          {aEmpty ? <span className="mk-none">never says yes</span> : <b>{fmt(a)}</b>}<small>Model A</small></div>
+      </div>
+      <div className="mk-verdict">{verdict}</div>
       <div className="mk-term">{term}</div>
-      <div className="value" style={{ color: C.text }}>
-        <span className="cf-dot" style={{ background: B_COLOR }} />
-        {bEmpty ? <span className="cf-empty">B never says yes</span> : <>{fmt(b)}<small>Model B</small></>}
-      </div>
-      <div className="cf-vs">
-        <span className="cf-dot small" style={{ background: A_COLOR }} />
-        {aEmpty ? <span>Model A never says yes</span> : <span>Model A {fmt(a)}{!bEmpty && gap ? <> · <b>{gap}</b></> : null}</span>}
-      </div>
     </section>
   );
+}
+
+// Verdict lines, from the numbers. close = what counts as "about the same".
+function verdictFor(kind, b, a, aEmpty, bEmpty) {
+  if (bEmpty) return "Model B never says yes at this cutoff";
+  if (aEmpty) return "Model A never says yes at this cutoff";
+  const d = b - a;
+  if (kind === "precision") return Math.abs(d) < 0.01 ? "Both are right about as often" : d > 0 ? "Model B is right more often" : "Model A is right more often";
+  if (kind === "recall") return Math.abs(d) < 0.01 ? "Both catch about as many" : d > 0 ? "Model B catches more"
+    : -d < 0.1 ? "Model A catches slightly more" : "Model A catches more";
+  if (kind === "f1") return Math.abs(d) < 0.01 ? "About even overall" : d > 0 ? "Model B is better overall" : "Model A is better overall";
+  // lift
+  if (a < 1.1 && b > a) return "Model A barely beats guessing";
+  if (b < 1.1 && a > b) return "Model B barely beats guessing";
+  return d >= 0 ? "Model B beats guessing by more" : "Model A beats guessing by more";
 }
 
 const PAGE_CSS = `
@@ -90,17 +106,28 @@ const PAGE_CSS = `
 .cf-takeaway .small { display: block; font-size: 13px; color: ${C.sub}; margin-top: 4px; }
 .cf-reco { background: #fff; border: 1px solid ${C.border}; border-left: 5px solid ${B_COLOR}; border-radius: 10px; padding: 14px 20px; font-size: 16px; line-height: 1.5; }
 .cf-reco h2 { font-size: 22px; font-weight: 750; margin: 0 0 4px; color: ${C.text}; }
+.cf-reco li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-head { display: flex; gap: 0; margin-bottom: 2px; }
 .cv-head > div { width: 520px; font-size: 13px; font-weight: 650; color: ${C.text}; padding-left: 44px; box-sizing: border-box; }
 .cv-pair { display: flex; flex-wrap: wrap; gap: 0 20px; }
 .cf-reco .small { display: block; font-size: 12px; color: ${C.sub}; margin-top: 6px; }
-.mk { cursor: help; }
-.mk-label { font-size: 15px; font-weight: 700; color: ${C.text}; }
-.mk-term { font-size: 12px; color: ${C.sub}; margin-top: 1px; min-height: 16px; }
+.mk { cursor: help; display: flex; flex-direction: column; }
+.mk-q { font-size: 15px; font-weight: 700; color: ${C.text}; line-height: 1.35; min-height: 40px; }
+/* Model B and Model A side by side, same size; each model's name under its value. */
+.mk-vals { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 8px; }
+.mk-val { display: grid; grid-template-columns: auto 1fr; align-items: center; row-gap: 1px; }
+.mk-val .cf-dot { margin-right: 7px; }
+.mk-val b { font-size: 26px; font-weight: 800; color: ${C.text}; line-height: 1.1; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-val small { grid-column: 2; font-size: 12px; color: ${C.sub}; }
+.mk-none { font-size: 15px; font-weight: 650; }
+.mk-verdict { font-size: 15px; color: ${C.text}; flex: 1; }
+.mk-term { font-size: 11px; color: #8A94A6; margin-top: 8px; }
+/* Section headings: smaller than the page title, larger than the card titles. */
+.ev-h { margin: 10px 0 -4px; font-size: 21px; font-weight: 700; color: ${C.text}; }
 .mc-models { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
 .mc-model { background: #fff; border: 1px solid ${C.border}; border-radius: 10px; padding: 14px 18px; }
-.mc-model .name { font-size: 16px; font-weight: 700; color: ${C.text}; display: flex; align-items: center; }
-.mc-model .what { font-size: 15px; color: ${C.text}; margin-top: 4px; line-height: 1.4; }
+.mc-model .name { font-size: 22px; font-weight: 750; color: ${C.text}; display: flex; align-items: center; }
+.mc-model .what { font-size: 18px; color: ${C.text}; margin-top: 6px; line-height: 1.4; }
 .mc-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; margin-right: 9px; flex: none; }
 .mc-model .mc-dot { width: 28px; height: 28px; margin-right: 12px; }
 .cf-dash-note { display: flex; align-items: center; gap: 6px; font-size: 12px; color: ${C.sub}; margin-top: 6px; }
@@ -114,24 +141,25 @@ const PAGE_CSS = `
 .cf-legend .tick { display: inline-block; width: 3px; height: 13px; background: ${C.ref}; vertical-align: middle; margin-right: 6px; }
 `;
 
-// ── The recommendation: three short bullets, every number from Malloy ─
-// k = the evaluation query at the chosen cutoff; checkRows = cutoff_check (Model B at fixed cutoffs
-// of 50 and 30 per product category: b50_/b30_ precision, recall and lift).
+// ── The recommendation: a heading and three one-line bullets, every number from Malloy ─
+// o = reco_overall (both models at cutoff 50); checkRows = cutoff_check (Model B at cutoffs 50 and 30
+// per product category: b50_/b30_ precision, recall and lift).
 function recommendation(o, checkRows) {
-  const items = [];
   const bBetter = o.b50_precision > (o.a50_precision ?? -1);
-  items.push(bBetter
-    ? <><b>Use Model B:</b> right <b>{fmtPct(o.b50_precision)}</b> of the time it says yes vs. {fmtPct(o.a50_precision)} for Model A; <b>{times(o.b50_lift)}</b> better than guessing vs. {times(o.a50_lift)}.</>
-    : <><b>Model B does not beat Model A here:</b> right <b>{fmtPct(o.b50_precision)}</b> vs. {fmtPct(o.a50_precision)}.</>);
   const cr = checkRows.find((r) => r.product_group === "Credit Reporting");
-  if (cr) items.push(<><b>Keep cutoff 50 for Credit Reporting:</b> at 30 it falls from {times(cr.b50_lift)} to <b>{times(cr.b30_lift)}</b> better than guessing, barely above a guess.</>);
   const gains = checkRows.filter((r) => r.product_group !== "Credit Reporting" && r.eval_count >= 1000 && r.b30_recall - r.b50_recall >= 0.10 && r.b30_lift >= 1.5);
-  if (gains.length) {
-    const lifts = gains.map((r) => r.b30_lift);
-    items.push(<><b>Use cutoff 30 for other products:</b> relief cases found {gains.map((r, i) => <span key={r.product_group}>{i > 0 && ", "}{fmtPct(r.b50_recall)} → <b>{fmtPct(r.b30_recall)}</b> ({r.product_group})</span>)}, still <b>{times(Math.min(...lifts))}{lifts.length > 1 ? `–${times(Math.max(...lifts))}` : ""}</b> better than guessing.</>);
-  }
-  return <ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul>;
+  const big = [...gains].sort((x, y) => y.eval_count - x.eval_count)[0];      // the largest category that gains
+  const heading = !bBetter ? "Model B does not beat Model A here"
+    : cr && big ? "Use Model B: cutoff 50 for credit reporting, 30 for other products" : "Use Model B at cutoff 50";
+  const items = [];
+  items.push(bBetter
+    ? <>Model B is right <b>{pct0(o.b50_precision)}</b> of the time it says “file”; Model A, {pct0(o.a50_precision)}.</>
+    : <>Model B is right {pct0(o.b50_precision)} of the time it says “file”; Model A, {pct0(o.a50_precision)}.</>);
+  if (cr) items.push(<>Credit reporting: at cutoff 30 Model B barely beats guessing (<b>{times(cr.b30_lift)}</b>), so keep 50.</>);
+  if (big) items.push(<>Other products: cutoff 30 finds far more relief cases ({big.product_group}: {pct0(big.b50_recall)} → <b>{pct0(big.b30_recall)}</b>).</>);
+  return <><h2>{heading}</h2><ul>{items.map((x, i) => <li key={i}>{x}</li>)}</ul></>;
 }
+const pct0 = (x) => (x == null || isNaN(x) ? "–" : `${Math.round(x * 100)}%`);
 
 export default function Dashboard({ givens }) {
   const card = useRows("evaluation", givens);
@@ -174,39 +202,41 @@ export default function Dashboard({ givens }) {
           <div className="what">Also weighs the issue, the company and how the complaint was filed.</div></div>
       </div>
 
-      {/* The answer first: the recommendation, computed from the numbers below */}
-      <div className="cf-reco" aria-live="polite">
-        <h2>Recommendation</h2>
-        {loadingFirst ? <p style={{ margin: "6px 0 0" }}>Loading…</p>
-          : none ? <p style={{ margin: "6px 0 0" }}>No finished complaints match these menu choices. Try Clear filters.</p>
-          : bEmpty ? <p style={{ margin: "6px 0 0" }}>At a cutoff of {cut} Model B never says yes. Lower the cutoff.</p>
-          : reco.rows[0] ? recommendation(reco.rows[0], check.rows) : <p style={{ margin: "6px 0 0" }}>Loading…</p>}
-        <span className="small">Based on cutoff 50. Use the Cutoff menu to compare 30 and 70. n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026; both models learned only from 2023–2024.</span>
-      </div>
-
-      {/* a. Which is more precise, which catches more, which is better overall */}
+      {/* The scores: four questions, Model B and Model A side by side */}
+      {!none && <h2 className="ev-h">The scores</h2>}
       <ErrorNote error={card.error} />
       {!none && <div className="cf-kpis">
-        <ModelKpi label="Right when it says yes" term="precision" loading={card.loading}
+        <ModelKpi question="When it says “file”, how often is it right?" term="precision" loading={card.loading}
           b={k.model_b_precision} a={k.model_a_precision} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
-          gap={`${pts(k.model_b_precision - k.model_a_precision)} for B`}
-          hoverText={`Right when it says yes (precision): when a model says yes, how often did relief come?\nBenchmark: ${fmtPct(k.eval_relief_rate)} (the average relief rate: guessing yes)\nn = ${fmtInt(k.model_b_flagged)} told yes by Model B (${fmtPct(k.model_b_flag_rate)}), ${fmtInt(k.model_a_flagged)} by Model A (${fmtPct(k.model_a_flag_rate)})`} />
-        <ModelKpi label="Relief cases found" term="recall" loading={card.loading}
+          verdict={verdictFor("precision", k.model_b_precision, k.model_a_precision, aEmpty, bEmpty)}
+          hoverText={`Precision: when a model says “file”, how often did relief come?\nBenchmark: ${fmtPct(k.eval_relief_rate)} (the average relief rate: guessing yes)\nGap: ${pts(k.model_b_precision - k.model_a_precision)} for Model B\nn = ${fmtInt(k.model_b_flagged)} told yes by Model B (${fmtPct(k.model_b_flag_rate)}), ${fmtInt(k.model_a_flagged)} by Model A (${fmtPct(k.model_a_flag_rate)})`} />
+        <ModelKpi question="Of the people who got relief, how many did it catch?" term="recall" loading={card.loading}
           b={k.model_b_recall} a={k.model_a_recall} fmt={fmtPct} aEmpty={aEmpty} bEmpty={bEmpty}
-          gap={`${pts(k.model_b_recall - k.model_a_recall)} for B`}
-          hoverText={`Relief cases found (recall): of the complaints that got relief, how many got a yes?\nBenchmark: 100% (saying yes to everyone)\nn = ${fmtInt(k.relief_count)} complaints that got relief` +
+          verdict={verdictFor("recall", k.model_b_recall, k.model_a_recall, aEmpty, bEmpty)}
+          hoverText={`Recall: of the complaints that got relief, how many got a “file”?\nBenchmark: 100% (saying yes to everyone)\nGap: ${pts(k.model_b_recall - k.model_a_recall)} for Model B\nn = ${fmtInt(k.relief_count)} complaints that got relief` +
             (k.model_a_flag_rate >= 0.8 ? `\nModel A says yes to almost everyone (${fmtPct(k.model_a_flag_rate)}), so it catches more relief cases by default.` : "")} />
-        <ModelKpi label="Overall balance" term="F1: precision + recall in one score (0–1)" loading={card.loading}
+        <ModelKpi question="Overall score (0 to 1)" term="F1: precision and recall in one score" loading={card.loading}
           b={k.model_b_f1} a={k.model_a_f1} fmt={f1} aEmpty={aEmpty} bEmpty={bEmpty}
-          gap={k.model_a_f1 != null ? `${k.model_b_f1 >= k.model_a_f1 ? "+" : "−"}${Math.abs(k.model_b_f1 - k.model_a_f1).toFixed(2)} for B` : null}
-          hoverText={`Overall balance (F1): precision and recall in one score (0 = useless, 1 = perfect), with equal weight on both; we weight precision higher because false hope costs consumers.\nBenchmark: ${f1(k.f1_everyone)} (saying yes to everyone)\nn = ${fmtInt(n)} complaints evaluated`} />
-        <ModelKpi label="Better than guessing" term="lift: 1.00× = guessing" loading={card.loading}
+          verdict={verdictFor("f1", k.model_b_f1, k.model_a_f1, aEmpty, bEmpty)}
+          hoverText={`F1: precision and recall in one score (0 = useless, 1 = perfect), with equal weight on both; we weight precision higher because false hope costs consumers.\nBenchmark: ${f1(k.f1_everyone)} (saying yes to everyone)\nn = ${fmtInt(n)} complaints evaluated`} />
+        <ModelKpi question="How much better than guessing?" term="lift: 1.00× = guessing" loading={card.loading}
           b={k.model_b_lift} a={k.model_a_lift} fmt={times} aEmpty={aEmpty} bEmpty={bEmpty}
-          gap={k.model_a_lift ? `${k.model_b_lift >= k.model_a_lift ? "+" : "−"}${Math.abs(k.model_b_lift - k.model_a_lift).toFixed(2)}× for B` : null}
-          hoverText={`Better than guessing (lift): how many times more often its yes is right than a guess.\nBenchmark: 1.00× (no better than guessing)\nn = ${fmtInt(n)} complaints evaluated`} />
+          verdict={verdictFor("lift", k.model_b_lift, k.model_a_lift, aEmpty, bEmpty)}
+          hoverText={`Lift: how many times more often its “file” is right than a guess.\nBenchmark: 1.00× (no better than guessing)\nn = ${fmtInt(n)} complaints evaluated`} />
       </div>}
-      {!none && <p className="cf-shared-n" style={{ margin: "2px 0 0" }}>n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: hover a card</p>}
+      {!none && <p className="cf-shared-n" style={{ margin: "2px 0 0" }}>At cutoff {cut} · n = {fmtInt(n)} finished complaints, Jan 2025 – Oct 2026 · Benchmarks: point at a card</p>}
 
+      {/* The recommendation, computed from the numbers */}
+      <h2 className="ev-h">Our recommendation</h2>
+      <div className="cf-reco" aria-live="polite">
+        {loadingFirst ? <p style={{ margin: 0 }}>Loading…</p>
+          : none ? <p style={{ margin: 0 }}>No finished complaints match these menu choices. Try Clear filters.</p>
+          : bEmpty ? <p style={{ margin: 0 }}>At a cutoff of {cut} Model B never says yes. Lower the cutoff.</p>
+          : reco.rows[0] ? recommendation(reco.rows[0], check.rows) : <p style={{ margin: 0 }}>Loading…</p>}
+        <span className="small">Based on cutoff 50 · n = {fmtInt((reco.rows[0] || {}).eval_count)} finished complaints, Jan 2025 – Oct 2026 · both models learned only from 2023–2024</span>
+      </div>
+
+      <h2 className="ev-h">Where the models differ</h2>
       <div className="cf-grid">
         {/* b. How the threshold changes results */}
         <Card wide title="Stricter cutoffs lose relief cases" sub="Each model at three cutoffs. Higher cutoff = pickier." loading={bars.loading}>
