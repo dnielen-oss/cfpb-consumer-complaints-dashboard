@@ -104,8 +104,10 @@ const PAGE_CSS = `
 .cf-takeaway { background: #fff; border: 1px solid ${C.border}; border-left: 4px solid ${B_COLOR}; border-radius: 10px;
   padding: 14px 18px; font-size: 17px; line-height: 1.45; color: ${C.text}; }
 .cf-takeaway .small { display: block; font-size: 13px; color: ${C.sub}; margin-top: 4px; }
-.cf-reco { background: #fff; border: 1px solid ${C.border}; border-left: 5px solid ${B_COLOR}; border-radius: 10px; padding: 14px 20px; font-size: 16px; line-height: 1.5; }
-.cf-reco h2 { font-size: 22px; font-weight: 750; margin: 0 0 4px; color: ${C.text}; }
+/* The recommendation stands out: full orange border, very light orange background. */
+.cf-reco { background: #FFF8EB; border: 2px solid ${B_COLOR}; border-radius: 10px; padding: 16px 22px; font-size: 17px; line-height: 1.5; }
+.cf-reco h2 { font-size: 24px; font-weight: 750; margin: 0 0 6px; color: ${C.text}; }
+.cf-reco li { font-size: 17px; }
 .cf-reco li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .cv-head { display: flex; gap: 0; margin-bottom: 2px; }
 .cv-head > div { width: 520px; font-size: 13px; font-weight: 650; color: ${C.text}; padding-left: 44px; box-sizing: border-box; }
@@ -135,6 +137,7 @@ const PAGE_CSS = `
 .mc-legend { display: flex; gap: 28px; font-size: 15px; color: ${C.text}; align-items: center; flex-wrap: wrap; margin-top: 2px; }
 .mc-legend .dash { display: inline-block; width: 30px; border-top: 3px dashed ${C.ref}; vertical-align: middle; margin-right: 8px; }
 .cf-main h1 { font-size: 30px; line-height: 1.25; max-width: 1000px; }
+.cf-intro { font-size: 19px; color: ${C.text}; }      /* the one-line subtitle under "Model Comparison" */
 .cf-shared-n { margin: -6px 0 0; font-size: 12px; color: ${C.sub}; }
 .cf-legend { display: flex; gap: 18px; font-size: 13px; color: ${C.sub}; align-items: center; flex-wrap: wrap; }
 .cf-legend .line { display: inline-block; width: 22px; border-top: 2px dashed ${C.ref}; vertical-align: middle; margin-right: 6px; }
@@ -188,8 +191,8 @@ export default function Dashboard({ givens }) {
   const loadingFirst = !card.ready || (card.loading && n === 0);
 
   return (
-    <PageShell current="evaluation" kicker="Model Evaluation"
-      title="Which model, and at what cutoff, should we use to identify complaints likely to receive relief?"
+    <PageShell current="evaluation" title="Model Comparison"
+      intro="Which model should power our public “Should I file?” tool, and at what cutoff?"
       menus={["PRODUCT_GROUPS", "ABOUT_YOU", "CUTOFF"]}
       labels={{ PRODUCT_GROUPS: "Product category", ABOUT_YOU: "Consumer group", CUTOFF: "Cutoff" }}
       fixedMenus={{ PRODUCT_GROUPS: CATEGORY_CHOICES, ABOUT_YOU: GROUP_CHOICES, CUTOFF: CUTOFF_CHOICES }}>
